@@ -88,9 +88,10 @@ public class MainActivity extends AppCompatActivity {
         reloadAccounts();refresh();
     }
     void setupFilters(){
-        ArrayList<String> ms=new ArrayList<>(Arrays.asList(months));monthSpin.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,ms));monthSpin.setSelection(Math.max(0,Math.min(12,selectedMonth-1)));
+        ArrayList<String> ms=new ArrayList<>(Arrays.asList(months));ArrayAdapter<String> monthAdapter=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,ms);monthAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);monthSpin.setAdapter(monthAdapter);monthSpin.setSelection(Math.max(0,Math.min(12,selectedMonth-1)));
         ArrayList<String> ys=new ArrayList<>();int y=Calendar.getInstance().get(Calendar.YEAR);for(int i=y-8;i<=2040;i++)ys.add(""+i);
-        yearSpin.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,ys));yearSpin.setSelection(ys.indexOf(""+selectedYear));
+        ArrayAdapter<String> yearAdapter=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,ys);yearAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);yearSpin.setAdapter(yearAdapter);yearSpin.setSelection(ys.indexOf(""+selectedYear));
+        monthSpin.post(()->{monthSpin.setDropDownWidth(monthSpin.getWidth());yearSpin.setDropDownWidth(yearSpin.getWidth());});
         monthSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){selectedMonth=pos==12?0:pos+1;refresh();}});
         yearSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){selectedYear=Integer.parseInt(ys.get(pos));refresh();}});
     }
