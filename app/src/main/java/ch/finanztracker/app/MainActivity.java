@@ -75,10 +75,9 @@ public class MainActivity extends AppCompatActivity {
         plus.setOnClickListener(v->entryDialog(true,null));minus.setOnClickListener(v->entryDialog(false,null));
         LinearLayout filters=row();filters.setPadding(dp(16),dp(4),dp(16),dp(8));root.addView(filters,lp(-1,62));
         monthSpin=new Spinner(this);yearSpin=new Spinner(this);
-        
-        LinearLayout.LayoutParams fp=lp(132,48);fp.rightMargin=dp(8);filters.addView(monthSpin,fp);
-        LinearLayout.LayoutParams yp=lp(78,48);filters.addView(yearSpin,yp);
-        monthSpin.setDropDownWidth(getResources().getDisplayMetrics().widthPixels-dp(32));yearSpin.setDropDownWidth(dp(144));
+        LinearLayout.LayoutParams fp=lp(0,48);fp.weight=1f;fp.rightMargin=dp(4);filters.addView(monthSpin,fp);
+        LinearLayout.LayoutParams yp=lp(112,48);yp.leftMargin=dp(4);filters.addView(yearSpin,yp);
+        monthSpin.setDropDownWidth(ViewGroup.LayoutParams.MATCH_PARENT);yearSpin.setDropDownWidth(ViewGroup.LayoutParams.MATCH_PARENT);
         SortIconView filterButton=new SortIconView();filterButton.setContentDescription("Sortierung filtern");LinearLayout.LayoutParams filterParams=lp(48,48);filterParams.leftMargin=dp(8);filters.addView(filterButton,filterParams);filterButton.setOnClickListener(v->showSortFilterDialog());
         setupFilters();
         ScrollView sc=new ScrollView(this);sc.setFillViewport(false);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
