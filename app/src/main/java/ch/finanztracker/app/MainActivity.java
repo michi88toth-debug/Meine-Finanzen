@@ -82,7 +82,6 @@ public class MainActivity extends AppCompatActivity {
         setupFilters();
         ScrollView sc=new ScrollView(this);sc.setFillViewport(false);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         list=column();list.setPadding(dp(16),dp(2),dp(16),dp(12));sc.addView(list);
-        LinearLayout exportWrap=row();exportWrap.setPadding(dp(16),dp(4),dp(16),dp(8));root.addView(exportWrap,lp(-1,56));Button export=button("Export",0xFF356B9A),insertFixed=button("Fixkosten einfügen",GREEN);LinearLayout.LayoutParams ep=lp(0,48);ep.weight=1;ep.rightMargin=dp(5);exportWrap.addView(export,ep);LinearLayout.LayoutParams ip=lp(0,48);ip.weight=1;ip.leftMargin=dp(5);exportWrap.addView(insertFixed,ip);export.setOnClickListener(v->exportDialog());insertFixed.setOnClickListener(v->insertFixedCosts());
         LinearLayout footer=row();footer.setBackgroundColor(0xFFFFFFFF);footer.setElevation(dp(8));footer.setPadding(dp(10),dp(10),dp(10),dp(10));root.addView(footer,lp(-1,72));
         expenses=text("Ausgaben\nCHF 0.00",13,RED,true);incomes=text("Einnahmen\nCHF 0.00",13,GREEN,true);balance=text("Saldo\nCHF 0.00",14,BLUE,true);balance.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD));balance.setPaintFlags(balance.getPaintFlags()|android.graphics.Paint.FAKE_BOLD_TEXT_FLAG);
         for(TextView t:new TextView[]{expenses,incomes,balance}){t.setGravity(Gravity.CENTER);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);footer.addView(t,p);}
@@ -315,14 +314,15 @@ public class MainActivity extends AppCompatActivity {
     void menu(){
         LinearLayout panel=column();panel.setPadding(dp(16),dp(12),dp(16),dp(12));panel.setBackground(shape(0xFFF0F7F2,24));
         TextView heading=text("BudgetPro",20,DARK,true);heading.setPadding(dp(6),dp(4),dp(6),dp(12));panel.addView(heading);
-        String[] titles={"Konten verwalten","Meine Fixkosten","Sicherheit","Datensicherung"};
-        String[] subtitles={"Konten hinzufügen, umbenennen oder löschen","Fixkosten für das ausgewählte Konto","PIN und Fingerabdruck verwalten","Backup speichern oder wiederherstellen"};
+        String[] titles={"Konten verwalten","Meine Fixkosten","Sicherheit","Datensicherung","Export"};
+        String[] subtitles={"Konten hinzufügen, umbenennen oder löschen","Fixkosten einfügen oder bearbeiten","PIN und Fingerabdruck verwalten","Backup speichern oder wiederherstellen","Buchungen als PDF oder CSV exportieren"};
         AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();
         for(int i=0;i<titles.length;i++){final int action=i;LinearLayout item=row();item.setBackground(shape(0xFFFAFDFB,18));item.setPadding(dp(12),dp(11),dp(12),dp(11));LinearLayout.LayoutParams itemParams=lp(-1,-2);itemParams.bottomMargin=dp(9);panel.addView(item,itemParams);
-            if(i<3){FrameLayout iconWrap=new FrameLayout(this);iconWrap.setBackground(shape(0xFFE0F0E6,30));MenuSymbolView symbol=new MenuSymbolView(i);iconWrap.addView(symbol,new FrameLayout.LayoutParams(-1,-1));item.addView(iconWrap,lp(44,44));}
-            else {FrameLayout iconWrap=new FrameLayout(this);iconWrap.setBackground(shape(0xFFE0F0E6,30));iconWrap.addView(new MenuSymbolView(3),new FrameLayout.LayoutParams(-1,-1));item.addView(iconWrap,lp(44,44));}
+            FrameLayout iconWrap=new FrameLayout(this);iconWrap.setBackground(shape(0xFFE0F0E6,30));
+            MenuSymbolView symbol=action<4?new MenuSymbolView(action):new MenuSymbolView("⇩");
+            iconWrap.addView(symbol,new FrameLayout.LayoutParams(-1,-1));item.addView(iconWrap,lp(44,44));
             LinearLayout details=column();LinearLayout.LayoutParams detailParams=new LinearLayout.LayoutParams(0,-2,1);detailParams.leftMargin=dp(12);item.addView(details,detailParams);details.addView(text(titles[i],15,DARK,true));details.addView(text(subtitles[i],12,0xFF65776D,false));item.addView(text("›",25,GREEN,false));
-            item.setOnClickListener(v->{dialog.dismiss();if(action==0)accountsDialog();else if(action==1)fixedCostsDialog();else if(action==2)securityDialog();else backupDialog();});
+            item.setOnClickListener(v->{dialog.dismiss();if(action==0)accountsDialog();else if(action==1)fixedCostsMenuDialog();else if(action==2)securityDialog();else if(action==3)backupDialog();else exportDialog();});
         }
         Button close=button("Schliessen",GREEN);panel.addView(close,lp(-1,46));close.setOnClickListener(v->dialog.dismiss());dialog.show();
     }
@@ -345,6 +345,14 @@ public class MainActivity extends AppCompatActivity {
         dialog.show();
     }
 
+    void fixedCostsMenuDialog(){
+        roundedOptionsDialog("Meine Fixkosten",
+            new String[]{"Fixkosten einfügen","Fixkosten bearbeiten"},
+            new String[]{"Gespeicherte Fixkosten als Buchungen übernehmen","Gespeicherte Fixkosten anzeigen und ändern"},
+            new String[]{"＋","✎"},new int[]{0xFFE4F2E9,0xFFEAF1FA},action->{
+                if(action==0)insertFixedCosts();else fixedCostsDialog();
+            });
+    }
     void fixedCostsDialog(){
         LinearLayout content=column();content.setPadding(dp(18),dp(8),dp(18),dp(8));
         TextView accountLabel=text("Fixkosten für: "+db.accountName(accountId),14,GREEN,true);accountLabel.setPadding(dp(4),dp(4),dp(4),dp(10));content.addView(accountLabel);
