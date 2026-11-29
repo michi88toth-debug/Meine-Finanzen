@@ -97,7 +97,7 @@ public class MainActivity extends AppCompatActivity {
     class MenuIconView extends View {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         MenuIconView(){super(MainActivity.this);setBackgroundColor(android.graphics.Color.TRANSPARENT);}
-        @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);paint.setColor(0xFF000000);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2.2f));paint.setStrokeCap(Paint.Cap.ROUND);float cx=getWidth()/2f,cy=getHeight()/2f,half=dp(11),gap=dp(7);for(int i=-1;i<=1;i++)canvas.drawLine(cx-half,cy+i*gap,cx+half,cy+i*gap,paint);}
+        @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);paint.setColor(0xFFFFFFFF);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2.2f));paint.setStrokeCap(Paint.Cap.ROUND);float cx=getWidth()/2f,cy=getHeight()/2f,half=dp(11),gap=dp(7);for(int i=-1;i<=1;i++)canvas.drawLine(cx-half,cy+i*gap,cx+half,cy+i*gap,paint);}
     }
     class SortIconView extends View {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
