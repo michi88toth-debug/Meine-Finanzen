@@ -99,7 +99,7 @@ public class MainActivity extends AppCompatActivity {
     class FilterSpinnerAdapter extends ArrayAdapter<String>{
         FilterSpinnerAdapter(ArrayList<String> values){super(MainActivity.this,android.R.layout.simple_spinner_item,values);}
         TextView itemView(String value,boolean dropdown){
-            TextView t=text(dropdown?value:value+"  ▾",14,DARK,true);
+            TextView t=text(value,14,DARK,true);
             t.setGravity(Gravity.CENTER);
             t.setPadding(dp(10),dp(8),dp(10),dp(8));
             if(dropdown)t.setBackground(shape(0xFFFAFDFB,10));
