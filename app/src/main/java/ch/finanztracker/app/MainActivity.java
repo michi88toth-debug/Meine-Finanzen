@@ -254,12 +254,18 @@ public class MainActivity extends AppCompatActivity {
         pdf.finishPage(page);try(OutputStream o=getContentResolver().openOutputStream(uri)){pdf.writeTo(o);}pdf.close();toast("PDF im A4-Format gespeichert.");
     }
     class MenuSymbolView extends View {
-        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); final int type;
-        MenuSymbolView(int type){super(MainActivity.this);this.type=type;setBackgroundColor(android.graphics.Color.TRANSPARENT);}
-        @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);float cx=getWidth()/2f,cy=getHeight()/2f;p.setColor(GREEN);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2.6f));p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); final int type; final String glyph;
+        MenuSymbolView(int type){super(MainActivity.this);this.type=type;this.glyph="";setBackgroundColor(android.graphics.Color.TRANSPARENT);}
+        MenuSymbolView(String symbol){super(MainActivity.this);this.glyph=symbol;this.type=symbol.equals("☁")?3:symbol.equals("●")?4:symbol.equals("◎")?5:-1;setBackgroundColor(android.graphics.Color.TRANSPARENT);}
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);float cx=getWidth()/2f,cy=getHeight()/2f;p.setColor(GREEN);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2.3f));p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
             if(type==0){canvas.drawLine(cx-dp(8),cy+dp(8),cx-dp(8),cy-dp(8),p);canvas.drawLine(cx,cy+dp(8),cx,cy-dp(8),p);canvas.drawLine(cx+dp(8),cy+dp(8),cx+dp(8),cy-dp(8),p);}
             else if(type==1){canvas.drawCircle(cx,cy-dp(7),dp(5),p);canvas.drawLine(cx,cy-dp(2),cx,cy+dp(10),p);Path pin=new Path();pin.moveTo(cx-dp(4),cy+dp(6));pin.lineTo(cx,cy+dp(13));pin.lineTo(cx+dp(4),cy+dp(6));canvas.drawPath(pin,p);}
-            else {Path shield=new Path();shield.moveTo(cx,cy-dp(13));shield.lineTo(cx+dp(10),cy-dp(8));shield.lineTo(cx+dp(9),cy+dp(2));shield.quadTo(cx+dp(7),cy+dp(10),cx,cy+dp(14));shield.quadTo(cx-dp(7),cy+dp(10),cx-dp(9),cy+dp(2));shield.lineTo(cx-dp(10),cy-dp(8));shield.close();canvas.drawPath(shield,p);}
+            else if(type==2){Path shield=new Path();shield.moveTo(cx,cy-dp(13));shield.lineTo(cx+dp(10),cy-dp(8));shield.lineTo(cx+dp(9),cy+dp(2));shield.quadTo(cx+dp(7),cy+dp(10),cx,cy+dp(14));shield.quadTo(cx-dp(7),cy+dp(10),cx-dp(9),cy+dp(2));shield.lineTo(cx-dp(10),cy-dp(8));shield.close();canvas.drawPath(shield,p);}
+            else if(type==3){Path cloud=new Path();cloud.moveTo(cx-dp(12),cy+dp(5));cloud.cubicTo(cx-dp(17),cy+dp(4),cx-dp(16),cy-dp(5),cx-dp(9),cy-dp(6));cloud.cubicTo(cx-dp(7),cy-dp(15),cx+dp(7),cy-dp(15),cx+dp(9),cy-dp(6));cloud.cubicTo(cx+dp(18),cy-dp(5),cx+dp(18),cy+dp(5),cx+dp(12),cy+dp(6));cloud.lineTo(cx-dp(12),cy+dp(5));canvas.drawPath(cloud,p);}
+            else if(type==4){p.setStyle(Paint.Style.FILL);p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextAlign(Paint.Align.CENTER);p.setTextSize(dp(12));canvas.drawText("***",cx,cy+dp(4),p);}
+            else if(type==5){for(int i=0;i<4;i++){Path arc=new Path();float inset=dp(i*3);arc.addArc(cx-dp(11)+inset,cy-dp(12)+inset,cx+dp(11)-inset,cy+dp(12)-inset,205,125);canvas.drawPath(arc,p);}canvas.drawLine(cx,cy-dp(1),cx-dp(2),cy+dp(9),p);canvas.drawLine(cx+dp(4),cy+dp(1),cx+dp(2),cy+dp(10),p);}
+            else {p.setStyle(Paint.Style.FILL);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextAlign(Paint.Align.CENTER);p.setTextSize(dp(21));canvas.drawText(glyph,cx,cy+dp(7),p);}
         }
     }
     void menu(){
@@ -270,7 +276,7 @@ public class MainActivity extends AppCompatActivity {
         AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();
         for(int i=0;i<titles.length;i++){final int action=i;LinearLayout item=row();item.setBackground(shape(0xFFFAFDFB,18));item.setPadding(dp(12),dp(11),dp(12),dp(11));LinearLayout.LayoutParams itemParams=lp(-1,-2);itemParams.bottomMargin=dp(9);panel.addView(item,itemParams);
             if(i<3){FrameLayout iconWrap=new FrameLayout(this);iconWrap.setBackground(shape(0xFFE0F0E6,30));MenuSymbolView symbol=new MenuSymbolView(i);iconWrap.addView(symbol,new FrameLayout.LayoutParams(-1,-1));item.addView(iconWrap,lp(44,44));}
-            else {TextView symbol=text("☁",22,GREEN,true);symbol.setGravity(Gravity.CENTER);symbol.setBackground(shape(0xFFE0F0E6,30));item.addView(symbol,lp(44,44));}
+            else {FrameLayout iconWrap=new FrameLayout(this);iconWrap.setBackground(shape(0xFFE0F0E6,30));iconWrap.addView(new MenuSymbolView(3),new FrameLayout.LayoutParams(-1,-1));item.addView(iconWrap,lp(44,44));}
             LinearLayout details=column();LinearLayout.LayoutParams detailParams=new LinearLayout.LayoutParams(0,-2,1);detailParams.leftMargin=dp(12);item.addView(details,detailParams);details.addView(text(titles[i],15,DARK,true));details.addView(text(subtitles[i],12,0xFF65776D,false));item.addView(text("›",25,GREEN,false));
             item.setOnClickListener(v->{dialog.dismiss();if(action==0)accountsDialog();else if(action==1)fixedCostsDialog();else if(action==2)securityDialog();else backupDialog();});
         }
@@ -284,9 +290,9 @@ public class MainActivity extends AppCompatActivity {
         TextView heading=text(title,20,DARK,true);heading.setPadding(dp(6),dp(2),dp(6),dp(14));panel.addView(heading);
         AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();
         for(int i=0;i<titles.length;i++){
-            final int selected=i;LinearLayout item=row();item.setBackground(shape(0xFFFFFFFF,18));item.setPadding(dp(12),dp(11),dp(12),dp(11));
+            final int selected=i;LinearLayout item=row();item.setBackground(shape(0xFFFAFDFB,18));item.setPadding(dp(12),dp(11),dp(12),dp(11));
             LinearLayout.LayoutParams itemParams=lp(-1,-2);itemParams.bottomMargin=dp(9);panel.addView(item,itemParams);
-            TextView symbol=text(icons[i],21,DARK,true);symbol.setGravity(Gravity.CENTER);symbol.setBackground(shape(colors[i],30));item.addView(symbol,lp(44,44));
+            FrameLayout iconWrap=new FrameLayout(this);iconWrap.setBackground(shape(0xFFE0F0E6,30));iconWrap.addView(new MenuSymbolView(icons[i]),new FrameLayout.LayoutParams(-1,-1));item.addView(iconWrap,lp(44,44));
             LinearLayout details=column();LinearLayout.LayoutParams detailParams=new LinearLayout.LayoutParams(0,-2,1);detailParams.leftMargin=dp(12);item.addView(details,detailParams);
             details.addView(text(titles[i],15,DARK,true));details.addView(text(subtitles[i],12,0xFF718078,false));
             item.addView(text(selected==checkedIndex?"✓":"›",selected==checkedIndex?21:25,selected==checkedIndex?GREEN:0xFF718078,true));item.setOnClickListener(v->{dialog.dismiss();action.selected(selected);});
