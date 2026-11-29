@@ -66,7 +66,7 @@ public class MainActivity extends AppCompatActivity {
     void buildUI(){
         root=column();root.setBackgroundColor(BG);setContentView(root);
         LinearLayout header=row();header.setBackgroundColor(GREEN);header.setPadding(dp(12),dp(8),dp(16),dp(8));root.addView(header,lp(-1,60));
-        Button menu=button("☰",0xFF126B43);header.addView(menu,lp(48,44));menu.setOnClickListener(v->menu());
+        MenuIconView menu=new MenuIconView();menu.setContentDescription("Menü");header.addView(menu,lp(48,44));menu.setOnClickListener(v->menu());
         TextView title=text("BudgetPro",21,0xFFFFFFFF,true);LinearLayout.LayoutParams tp=lp(0,-2);tp.weight=1;tp.leftMargin=dp(12);header.addView(title,tp);
         accountSpin=new Spinner(this);LinearLayout accountBox=column();accountBox.setPadding(dp(16),dp(8),dp(16),dp(4));accountBox.addView(text("Konto auswählen",12,0xFF52645A,true));accountBox.addView(accountSpin,lp(-1,48));root.addView(accountBox);
         LinearLayout actions=row();actions.setPadding(dp(16),dp(6),dp(16),dp(8));root.addView(actions,lp(-1,86));
@@ -76,7 +76,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout filters=row();filters.setPadding(dp(16),dp(4),dp(16),dp(8));root.addView(filters,lp(-1,62));
         monthSpin=new Spinner(this);yearSpin=new Spinner(this);LinearLayout.LayoutParams fp=lp(0,48);fp.weight=1f;fp.rightMargin=dp(4);filters.addView(monthSpin,fp);LinearLayout.LayoutParams yp=lp(112,48);yp.leftMargin=dp(4);filters.addView(yearSpin,yp);
         monthSpin.setDropDownWidth(getResources().getDisplayMetrics().widthPixels-dp(32));yearSpin.setDropDownWidth(dp(144));
-        FunnelIconView filterButton=new FunnelIconView();filterButton.setBackground(shape(0xFFFFFFFF,14));filterButton.setContentDescription("Sortierung filtern");LinearLayout.LayoutParams filterParams=lp(48,48);filterParams.leftMargin=dp(8);filters.addView(filterButton,filterParams);filterButton.setOnClickListener(v->showSortFilterDialog());
+        SortIconView filterButton=new SortIconView();filterButton.setContentDescription("Sortierung filtern");LinearLayout.LayoutParams filterParams=lp(48,48);filterParams.leftMargin=dp(8);filters.addView(filterButton,filterParams);filterButton.setOnClickListener(v->showSortFilterDialog());
         setupFilters();
         ScrollView sc=new ScrollView(this);sc.setFillViewport(false);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         list=column();list.setPadding(dp(16),dp(2),dp(16),dp(12));sc.addView(list);
@@ -94,10 +94,15 @@ public class MainActivity extends AppCompatActivity {
         yearSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){selectedYear=Integer.parseInt(ys.get(pos));refresh();}});
     }
     void reloadAccounts(){accounts=db.accounts();ArrayAdapter<String>a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,accounts);accountSpin.setAdapter(a);String savedName=getPreferences(0).getString("last_account_name","");String wanted=savedName;if(accountId>0){String current=db.accountName(accountId);if(!current.isEmpty())wanted=current;}int initial=accounts.indexOf(wanted);if(initial<0)initial=0;accountSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(pos>=0&&pos<accounts.size()){String name=accounts.get(pos);accountId=db.accountId(name);getPreferences(0).edit().putString("last_account_name",name).apply();refresh();}}});if(!accounts.isEmpty()){accountSpin.setSelection(initial);accountId=db.accountId(accounts.get(initial));}else accountId=-1;}
-    class FunnelIconView extends View {
+    class MenuIconView extends View {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        FunnelIconView(){super(MainActivity.this);}
-        @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);float cx=getWidth()/2f,top=getHeight()*.28f,left=getWidth()*.25f,right=getWidth()*.75f;paint.setColor(GREEN);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2.2f));paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);Path p=new Path();p.moveTo(left,top);p.lineTo(right,top);p.lineTo(cx+dp(4),getHeight()*.53f);p.lineTo(cx+dp(4),getHeight()*.68f);p.lineTo(cx-dp(4),getHeight()*.76f);p.lineTo(cx-dp(4),getHeight()*.53f);p.close();canvas.drawPath(p,paint);}
+        MenuIconView(){super(MainActivity.this);setBackgroundColor(android.graphics.Color.TRANSPARENT);}
+        @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);paint.setColor(0xFF000000);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2.2f));paint.setStrokeCap(Paint.Cap.ROUND);float cx=getWidth()/2f,cy=getHeight()/2f,half=dp(11),gap=dp(7);for(int i=-1;i<=1;i++)canvas.drawLine(cx-half,cy+i*gap,cx+half,cy+i*gap,paint);}
+    }
+    class SortIconView extends View {
+        final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        SortIconView(){super(MainActivity.this);setBackgroundColor(android.graphics.Color.TRANSPARENT);}
+        @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);paint.setColor(0xFF000000);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2.2f));paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);float cx=getWidth()/2f,cy=getHeight()/2f,dx=dp(6),top=cy-dp(12),bottom=cy+dp(12);canvas.drawLine(cx-dx,cy+dp(2),cx-dx,top,paint);canvas.drawLine(cx-dx,top,cx-dx-dp(4),top+dp(5),paint);canvas.drawLine(cx-dx,top,cx-dx+dp(4),top+dp(5),paint);canvas.drawLine(cx+dx,cy-dp(2),cx+dx,bottom,paint);canvas.drawLine(cx+dx,bottom,cx+dx-dp(4),bottom-dp(5),paint);canvas.drawLine(cx+dx,bottom,cx+dx+dp(4),bottom-dp(5),paint);}
     }
     void showSortFilterDialog(){
         int selected=getPreferences(0).getInt("entry_sort_"+accountId,0);
