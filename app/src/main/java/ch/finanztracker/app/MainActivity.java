@@ -68,7 +68,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout header=row();header.setBackgroundColor(GREEN);header.setPadding(dp(12),dp(8),dp(16),dp(8));root.addView(header,lp(-1,60));
         MenuIconView menu=new MenuIconView();menu.setContentDescription("Menü");header.addView(menu,lp(48,44));menu.setOnClickListener(v->menu());
         TextView title=text("BudgetPro",21,0xFFFFFFFF,true);LinearLayout.LayoutParams tp=lp(0,-2);tp.weight=1;tp.leftMargin=dp(12);header.addView(title,tp);
-        accountSpin=new Spinner(this);LinearLayout accountBox=column();accountBox.setPadding(dp(16),dp(8),dp(16),dp(4));accountBox.addView(text("Konto auswählen",12,0xFF52645A,true));accountBox.addView(accountSpin,lp(-1,48));root.addView(accountBox);
+        accountSpin=new Spinner(this);accountSpin.setBackground(shape(0xFFFAFDFB,16));accountSpin.setPadding(dp(12),0,dp(12),0);LinearLayout accountBox=column();accountBox.setPadding(dp(16),dp(8),dp(16),dp(4));accountBox.addView(text("Konto auswählen",12,0xFF52645A,true));accountBox.addView(accountSpin,lp(-1,48));root.addView(accountBox);
         LinearLayout actions=row();actions.setPadding(dp(16),dp(6),dp(16),dp(8));root.addView(actions,lp(-1,86));
         Button plus=button("+",GREEN),minus=button("−",RED);plus.setTextSize(30);minus.setTextSize(30);plus.setContentDescription("Einnahme hinzufügen");minus.setContentDescription("Ausgabe hinzufügen");
         LinearLayout.LayoutParams ap=lp(0,68);ap.weight=1;ap.rightMargin=dp(6);actions.addView(plus,ap);LinearLayout.LayoutParams mp=lp(0,68);mp.weight=1;mp.leftMargin=dp(6);actions.addView(minus,mp);
@@ -93,7 +93,7 @@ public class MainActivity extends AppCompatActivity {
         monthSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){selectedMonth=pos==12?0:pos+1;refresh();}});
         yearSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){selectedYear=Integer.parseInt(ys.get(pos));refresh();}});
     }
-    void reloadAccounts(){accounts=db.accounts();ArrayAdapter<String>a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,accounts);accountSpin.setAdapter(a);String savedName=getPreferences(0).getString("last_account_name","");String wanted=savedName;if(accountId>0){String current=db.accountName(accountId);if(!current.isEmpty())wanted=current;}int initial=accounts.indexOf(wanted);if(initial<0)initial=0;accountSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(pos>=0&&pos<accounts.size()){String name=accounts.get(pos);accountId=db.accountId(name);getPreferences(0).edit().putString("last_account_name",name).apply();refresh();}}});if(!accounts.isEmpty()){accountSpin.setSelection(initial);accountId=db.accountId(accounts.get(initial));}else accountId=-1;}
+    void reloadAccounts(){accounts=db.accounts();ArrayAdapter<String>a=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,accounts){@Override public View getView(int position,View convertView,android.view.ViewGroup parent){TextView t=text(getItem(position),15,DARK,true);t.setGravity(Gravity.CENTER_VERTICAL);t.setPadding(dp(12),0,dp(8),0);return t;}@Override public View getDropDownView(int position,View convertView,android.view.ViewGroup parent){TextView t=text(getItem(position),15,DARK,true);t.setGravity(Gravity.CENTER_VERTICAL);t.setPadding(dp(16),dp(12),dp(12),dp(12));t.setBackground(shape(0xFFFAFDFB,12));return t;}};a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);accountSpin.setAdapter(a);String savedName=getPreferences(0).getString("last_account_name","");String wanted=savedName;if(accountId>0){String current=db.accountName(accountId);if(!current.isEmpty())wanted=current;}int initial=accounts.indexOf(wanted);if(initial<0)initial=0;accountSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(pos>=0&&pos<accounts.size()){String name=accounts.get(pos);accountId=db.accountId(name);getPreferences(0).edit().putString("last_account_name",name).apply();refresh();}}});if(!accounts.isEmpty()){accountSpin.setSelection(initial);accountId=db.accountId(accounts.get(initial));}else accountId=-1;}
     class MenuIconView extends View {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         MenuIconView(){super(MainActivity.this);setBackgroundColor(android.graphics.Color.TRANSPARENT);}
@@ -122,12 +122,12 @@ public class MainActivity extends AppCompatActivity {
             Calendar previous=Calendar.getInstance();previous.set(selectedYear,selectedMonth-2,1);
             String previousLabel=months[previous.get(Calendar.MONTH)];
             if(selectedMonth==1)previousLabel+=" "+previous.get(Calendar.YEAR);
-            LinearLayout transferCard=row();transferCard.setBackground(shape(0xFFEAF1FA,12));transferCard.setPadding(dp(12),dp(12),dp(12),dp(12));
+            int transferBg=transfer<0?0xFFFFE8E8:0xFFE4F2E9;int transferColor=transfer<0?RED:GREEN;LinearLayout transferCard=row();transferCard.setBackground(shape(transferBg,12));transferCard.setPadding(dp(12),dp(12),dp(12),dp(12));
             LinearLayout.LayoutParams transferParams=lp(-1,-2);transferParams.bottomMargin=dp(8);list.addView(transferCard,transferParams);
-            View transferStripe=new View(this);transferStripe.setBackgroundColor(BLUE);transferCard.addView(transferStripe,lp(4,42));
+            View transferStripe=new View(this);transferStripe.setBackgroundColor(transferColor);transferCard.addView(transferStripe,lp(4,42));
             TextView transferLabel=text("Übertrag Saldo ("+previousLabel+")",14,DARK,true);
             LinearLayout.LayoutParams transferTextParams=new LinearLayout.LayoutParams(0,-2,1);transferTextParams.leftMargin=dp(10);transferCard.addView(transferLabel,transferTextParams);
-            transferCard.addView(text(money(transfer),15,BLUE,true));
+            transferCard.addView(text(money(transfer),15,transferColor,true));
         }
         Cursor c=db.entries(accountId,selectedMonth,selectedYear,getPreferences(0).getInt("entry_sort_"+accountId,0));
         if(c.getCount()==0&&selectedMonth==0){TextView empty=text("Noch keine Einträge in diesem Zeitraum.",14,0xFF77847D,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(35),0,dp(35));list.addView(empty);}
@@ -142,7 +142,7 @@ public class MainActivity extends AppCompatActivity {
             TextView val=text((income?"+ ":"− ")+money(amount),15,income?GREEN:RED,true);card.addView(val);
             card.setOnClickListener(v->confirmEdit(id,purpose,date,amount,income));
         }
-        c.close();expenses.setText("Ausgaben\n"+money(exp));incomes.setText("Einnahmen\n"+money(inc));balance.setText("Saldo\n"+money(transfer+inc-exp));
+        c.close();expenses.setText("Ausgaben\n"+money(exp));incomes.setText("Einnahmen\n"+money(inc));balance.setText("Saldo\n"+money(transfer+inc-exp));balance.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);balance.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
     }
     String money(double n){return String.format(Locale.GERMANY,"CHF %,.2f",n);}
     ScrollView scrollableForm(View content){
@@ -297,7 +297,7 @@ public class MainActivity extends AppCompatActivity {
             details.addView(text(titles[i],15,DARK,true));details.addView(text(subtitles[i],12,0xFF718078,false));
             item.addView(text(selected==checkedIndex?"✓":"›",selected==checkedIndex?21:25,selected==checkedIndex?GREEN:0xFF718078,true));item.setOnClickListener(v->{dialog.dismiss();action.selected(selected);});
         }
-        Button close=button("Schliessen",GREEN);panel.addView(close,lp(-1,46));close.setOnClickListener(v->dialog.dismiss());
+        LinearLayout nav=row();panel.addView(nav,lp(-1,46));Button back=button("‹  Zurück",0xFF68756E),close=button("Schliessen",GREEN);LinearLayout.LayoutParams navp=lp(0,46);navp.weight=1;navp.rightMargin=dp(5);nav.addView(back,navp);LinearLayout.LayoutParams navc=lp(0,46);navc.weight=1;navc.leftMargin=dp(5);nav.addView(close,navc);back.setOnClickListener(v->{dialog.dismiss();menu();});close.setOnClickListener(v->dialog.dismiss());
         dialog.show();
     }
 
@@ -309,7 +309,7 @@ public class MainActivity extends AppCompatActivity {
         Spinner type=new Spinner(this);type.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Ausgabe","Einnahme"}));
         content.addView(text("Neue Fixkosten erfassen",14,DARK,true));content.addView(purpose,lp(-1,48));content.addView(amount,lp(-1,48));content.addView(type,lp(-1,48));
         LinearLayout buttons=row();content.addView(buttons,lp(-1,52));Button add=button("Hinzufügen",GREEN),close=button("Schliessen",0xFF68756E);
-        LinearLayout.LayoutParams bp=lp(0,44);bp.weight=1;bp.rightMargin=dp(5);buttons.addView(add,bp);LinearLayout.LayoutParams cp=lp(0,44);cp.weight=1;cp.leftMargin=dp(5);buttons.addView(close,cp);
+        LinearLayout.LayoutParams bp=lp(0,44);bp.weight=1;bp.rightMargin=dp(5);buttons.addView(add,bp);// Schliessen-Button wird unten neben Zurück angezeigt.
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Meine Fixkosten").setView(scrollableForm(content)).create();
         Runnable reload=()->{items.removeAllViews();Cursor c=db.fixedCosts(accountId);boolean any=false;
             while(c.moveToNext()){any=true;int id=c.getInt(0);String name=c.getString(1);double value=c.getDouble(2);boolean income=c.getInt(3)==1;
@@ -323,7 +323,7 @@ public class MainActivity extends AppCompatActivity {
             try{double value=Double.parseDouble(raw);if(value<=0)throw new NumberFormatException();db.addFixedCost(accountId,p,value,type.getSelectedItemPosition()==1);scheduleAutomaticBackup();purpose.setText("");amount.setText("");type.setSelection(0);reload.run();toast("Fixkosten gespeichert.");}
             catch(Exception ex){toast("Bitte einen gültigen Betrag eingeben.");}
         });
-        close.setOnClickListener(v->dialog.dismiss());dialog.show();enableDialogKeyboardResize(dialog);
+        LinearLayout nav=row();content.addView(nav,lp(-1,48));Button back=button("‹  Zurück",0xFF68756E);LinearLayout.LayoutParams nb=lp(0,44);nb.weight=1;nb.rightMargin=dp(5);nav.addView(back,nb);LinearLayout.LayoutParams nc=lp(0,44);nc.weight=1;nc.leftMargin=dp(5);nav.addView(close,nc);back.setOnClickListener(v->{dialog.dismiss();menu();});close.setOnClickListener(v->dialog.dismiss());dialog.show();enableDialogKeyboardResize(dialog);
     }
     void editFixedCost(int id){
         EditText purpose=new EditText(this),amount=new EditText(this);purpose.setHint("Bezeichnung");amount.setHint("Betrag in CHF");amount.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -387,7 +387,7 @@ public class MainActivity extends AppCompatActivity {
             boolean selected=enabled==choice;item.addView(text(selected?"✓":"›",selected?21:25,selected?GREEN:0xFF718078,true));
             item.setOnClickListener(v->{dialog.dismiss();db.setCarryoverEnabled(accountId,choice);refresh();scheduleAutomaticBackup();});
         }
-        Button close=button("Schliessen",0xFF68756E);panel.addView(close,lp(-1,46));close.setOnClickListener(v->dialog.dismiss());
+        LinearLayout nav=row();panel.addView(nav,lp(-1,46));Button back=button("‹  Zurück",0xFF68756E),close=button("Schliessen",GREEN);LinearLayout.LayoutParams bp=lp(0,46);bp.weight=1;bp.rightMargin=dp(5);nav.addView(back,bp);LinearLayout.LayoutParams cp=lp(0,46);cp.weight=1;cp.leftMargin=dp(5);nav.addView(close,cp);back.setOnClickListener(v->{dialog.dismiss();accountsDialog();});close.setOnClickListener(v->dialog.dismiss());
         dialog.show();
     }
     interface TextDone{void done(String s);}
