@@ -38,7 +38,7 @@ public class MainActivity extends AppCompatActivity {
     final ExecutorService cloudExecutor=Executors.newSingleThreadExecutor();
     String activeReceiptPath=""; String pendingReceiptCapturePath=""; String pendingReceiptPdfPath=""; TextView receiptAddButton;
 
-    @Override public void onCreate(Bundle b){super.onCreate(b); getWindow().setStatusBarColor(0xFF126B43); getWindow().setNavigationBarColor(0xFFFFFFFF); getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); db=new DB(this); ensureAccount(); buildUI(); checkPin();}
+    @Override public void onCreate(Bundle b){super.onCreate(b); getWindow().setStatusBarColor(0xFF126B43); getWindow().setNavigationBarColor(0xFFFFFFFF); getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); getWindow().getDecorView().setBackgroundColor(GREEN); db=new DB(this); ensureAccount(); buildUI(); checkPin();}
 
     @Override protected void onStop(){super.onStop();needsUnlockOnResume=true;scheduleAutomaticBackup();}
     @Override protected void onResume(){super.onResume();updatePeriodToCurrent();if(needsUnlockOnResume){needsUnlockOnResume=false;checkPin();}}
@@ -65,7 +65,7 @@ public class MainActivity extends AppCompatActivity {
     void ensureAccount(){if(db.countAccounts()==0)db.addAccount("Hauptkonto");}
     void buildUI(){
         root=column();root.setBackgroundColor(BG);setContentView(root);
-        LinearLayout header=row();header.setBackgroundColor(GREEN);header.setPadding(dp(12),dp(8),dp(16),dp(8));root.addView(header,lp(-1,60));
+        LinearLayout header=row();header.setBackgroundColor(GREEN);header.setPadding(dp(12),dp(8),dp(16),dp(8));header.setMinimumWidth(getResources().getDisplayMetrics().widthPixels);root.addView(header,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(60)));
         MenuIconView menu=new MenuIconView();menu.setContentDescription("Menü");header.addView(menu,lp(48,44));menu.setOnClickListener(v->menu());
         TextView title=text("BudgetPro",21,0xFFFFFFFF,true);LinearLayout.LayoutParams tp=lp(0,-2);tp.weight=1;tp.leftMargin=dp(12);header.addView(title,tp);
         accountSpin=text("Konto auswählen  ▾",15,DARK,true);accountSpin.setGravity(Gravity.CENTER_VERTICAL);accountSpin.setPadding(dp(16),0,dp(14),0);accountSpin.setBackground(shape(0xFFE4F2E9,16));LinearLayout accountBox=column();accountBox.setPadding(dp(16),dp(8),dp(16),dp(4));accountBox.addView(text("Konto auswählen",12,0xFF52645A,true));accountBox.addView(accountSpin,lp(-1,48));root.addView(accountBox);accountSpin.setOnClickListener(v->accountSelectionDialog());
@@ -421,9 +421,14 @@ public class MainActivity extends AppCompatActivity {
     }
     interface TextDone{void done(String s);}
     void askText(String title,TextDone done){
-        EditText e=new EditText(this);e.setHint("Name");LinearLayout box=column();box.setPadding(dp(20),dp(8),dp(20),dp(8));box.addView(e);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setView(scrollableForm(box)).setNegativeButton("Abbrechen",null).setPositiveButton("Speichern",(d,w)->{String value=e.getText().toString().trim();if(!value.isEmpty())done.done(value);}).create();
-        dialog.show();enableDialogKeyboardResize(dialog);
+        LinearLayout panel=column();panel.setPadding(dp(16),dp(14),dp(16),dp(12));panel.setBackground(shape(0xFFF0F7F2,24));
+        TextView heading=text(title,20,DARK,true);heading.setPadding(dp(6),dp(2),dp(6),dp(12));panel.addView(heading);
+        EditText e=new EditText(this);e.setSingleLine(true);e.setHint("Kontoname");e.setTextColor(DARK);e.setHintTextColor(0xFF829087);e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setBackground(shape(0xFFFFFFFF,14));panel.addView(e,lp(-1,52));
+        LinearLayout nav=row();LinearLayout.LayoutParams np=lp(-1,46);np.topMargin=dp(14);panel.addView(nav,np);
+        Button cancel=button("Abbrechen",0xFF68756E),save=button("Speichern",GREEN);LinearLayout.LayoutParams cp=lp(0,46);cp.weight=1;cp.rightMargin=dp(5);nav.addView(cancel,cp);LinearLayout.LayoutParams sp=lp(0,46);sp.weight=1;sp.leftMargin=dp(5);nav.addView(save,sp);
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(scrollableForm(panel)).create();
+        cancel.setOnClickListener(v->dialog.dismiss());save.setOnClickListener(v->{String value=e.getText().toString().trim();if(!value.isEmpty()){dialog.dismiss();done.done(value);}else toast("Bitte einen Kontonamen eingeben.");});
+        dialog.show();enableDialogKeyboardResize(dialog);e.requestFocus();
     }
     void securityDialog(){
         boolean pinOn=getPreferences(0).getBoolean("pin_on",false),bioOn=getPreferences(0).getBoolean("bio_on",false);
@@ -475,11 +480,15 @@ public class MainActivity extends AppCompatActivity {
         prompt.authenticate(info);
     }
     void showPinDialog(){
-        EditText e=new EditText(this);e.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);e.setHint("PIN");
-        LinearLayout box=column();box.setPadding(dp(20),dp(8),dp(20),dp(8));box.addView(e);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("PIN eingeben").setMessage("Bitte PIN zum Öffnen eingeben.").setView(scrollableForm(box)).setCancelable(false)
-            .setPositiveButton("Entsperren",(d,w)->{if(!e.getText().toString().equals(getPreferences(0).getString("pin",""))){toast("PIN falsch. Bitte App erneut öffnen und nochmals versuchen.");finish();}})
-            .setNegativeButton("Beenden",(d,w)->finish()).create();dialog.show();enableDialogKeyboardResize(dialog);
+        LinearLayout panel=column();panel.setPadding(dp(16),dp(14),dp(16),dp(12));panel.setBackground(shape(0xFFF0F7F2,24));
+        TextView heading=text("PIN eingeben",20,DARK,true);heading.setPadding(dp(6),dp(2),dp(6),dp(6));panel.addView(heading);
+        TextView hint=text("Bitte PIN zum Öffnen eingeben.",14,0xFF65776D,false);hint.setPadding(dp(6),0,dp(6),dp(12));panel.addView(hint);
+        EditText e=new EditText(this);e.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);e.setSingleLine(true);e.setHint("PIN");e.setTextColor(DARK);e.setHintTextColor(0xFF829087);e.setPadding(dp(14),dp(12),dp(14),dp(12));e.setBackground(shape(0xFFFFFFFF,14));panel.addView(e,lp(-1,52));
+        LinearLayout nav=row();LinearLayout.LayoutParams np=lp(-1,46);np.topMargin=dp(14);panel.addView(nav,np);
+        Button exit=button("Beenden",0xFF68756E),unlock=button("Entsperren",GREEN);LinearLayout.LayoutParams xp=lp(0,46);xp.weight=1;xp.rightMargin=dp(5);nav.addView(exit,xp);LinearLayout.LayoutParams up=lp(0,46);up.weight=1;up.leftMargin=dp(5);nav.addView(unlock,up);
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(scrollableForm(panel)).setCancelable(false).create();
+        exit.setOnClickListener(v->finish());unlock.setOnClickListener(v->{if(e.getText().toString().equals(getPreferences(0).getString("pin","")))dialog.dismiss();else{toast("PIN falsch. Bitte App erneut öffnen und nochmals versuchen.");dialog.dismiss();finish();}});
+        dialog.show();enableDialogKeyboardResize(dialog);e.requestFocus();
     }
     void backupDialog(){
         boolean connected=getPreferences(0).getString("google_drive_backup_uri",null)!=null;
