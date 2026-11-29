@@ -28,7 +28,7 @@ import java.util.*;
 
 public class MainActivity extends AppCompatActivity {
     static final int GREEN=0xFF198754, RED=0xFFDC3545, BLUE=0xFF2878C7, DARK=0xFF18352A, BG=0xFFF4F7F5;
-    DB db; LinearLayout root, list; Spinner accountSpin, monthSpin, yearSpin, sortSpin;
+    DB db; LinearLayout root, list; TextView accountSpin; Spinner monthSpin, yearSpin, sortSpin;
     TextView expenses, incomes, balance; ArrayList<String> accounts=new ArrayList<>(); int accountId=-1;
     String[] months={"Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember","Ganzes Jahr"};
     int selectedMonth=Calendar.getInstance().get(Calendar.MONTH)+1, selectedYear=Calendar.getInstance().get(Calendar.YEAR);
@@ -68,7 +68,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout header=row();header.setBackgroundColor(GREEN);header.setPadding(dp(12),dp(8),dp(16),dp(8));root.addView(header,lp(-1,60));
         MenuIconView menu=new MenuIconView();menu.setContentDescription("Menü");header.addView(menu,lp(48,44));menu.setOnClickListener(v->menu());
         TextView title=text("BudgetPro",21,0xFFFFFFFF,true);LinearLayout.LayoutParams tp=lp(0,-2);tp.weight=1;tp.leftMargin=dp(12);header.addView(title,tp);
-        accountSpin=new Spinner(this);accountSpin.setBackground(shape(0xFFFAFDFB,16));accountSpin.setPadding(dp(12),0,dp(12),0);LinearLayout accountBox=column();accountBox.setPadding(dp(16),dp(8),dp(16),dp(4));accountBox.addView(text("Konto auswählen",12,0xFF52645A,true));accountBox.addView(accountSpin,lp(-1,48));root.addView(accountBox);
+        accountSpin=text("Konto auswählen  ▾",15,DARK,true);accountSpin.setGravity(Gravity.CENTER_VERTICAL);accountSpin.setPadding(dp(16),0,dp(14),0);accountSpin.setBackground(shape(0xFFE4F2E9,16));LinearLayout accountBox=column();accountBox.setPadding(dp(16),dp(8),dp(16),dp(4));accountBox.addView(text("Konto auswählen",12,0xFF52645A,true));accountBox.addView(accountSpin,lp(-1,48));root.addView(accountBox);accountSpin.setOnClickListener(v->accountSelectionDialog());
         LinearLayout actions=row();actions.setPadding(dp(16),dp(6),dp(16),dp(8));root.addView(actions,lp(-1,86));
         Button plus=button("+",GREEN),minus=button("−",RED);plus.setTextSize(30);minus.setTextSize(30);plus.setContentDescription("Einnahme hinzufügen");minus.setContentDescription("Ausgabe hinzufügen");
         LinearLayout.LayoutParams ap=lp(0,68);ap.weight=1;ap.rightMargin=dp(6);actions.addView(plus,ap);LinearLayout.LayoutParams mp=lp(0,68);mp.weight=1;mp.leftMargin=dp(6);actions.addView(minus,mp);
@@ -93,7 +93,36 @@ public class MainActivity extends AppCompatActivity {
         monthSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){selectedMonth=pos==12?0:pos+1;refresh();}});
         yearSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){selectedYear=Integer.parseInt(ys.get(pos));refresh();}});
     }
-    void reloadAccounts(){accounts=db.accounts();ArrayAdapter<String>a=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,accounts){@Override public View getView(int position,View convertView,android.view.ViewGroup parent){TextView t=text(getItem(position),15,DARK,true);t.setGravity(Gravity.CENTER_VERTICAL);t.setPadding(dp(12),0,dp(8),0);return t;}@Override public View getDropDownView(int position,View convertView,android.view.ViewGroup parent){TextView t=text(getItem(position),15,DARK,true);t.setGravity(Gravity.CENTER_VERTICAL);t.setPadding(dp(16),dp(12),dp(12),dp(12));t.setBackground(shape(0xFFFAFDFB,12));return t;}};a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);accountSpin.setAdapter(a);String savedName=getPreferences(0).getString("last_account_name","");String wanted=savedName;if(accountId>0){String current=db.accountName(accountId);if(!current.isEmpty())wanted=current;}int initial=accounts.indexOf(wanted);if(initial<0)initial=0;accountSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(pos>=0&&pos<accounts.size()){String name=accounts.get(pos);accountId=db.accountId(name);getPreferences(0).edit().putString("last_account_name",name).apply();refresh();}}});if(!accounts.isEmpty()){accountSpin.setSelection(initial);accountId=db.accountId(accounts.get(initial));}else accountId=-1;}
+    void reloadAccounts(){
+        accounts=db.accounts();
+        String savedName=getPreferences(0).getString("last_account_name","");
+        String wanted=savedName;
+        if(accountId>0){String current=db.accountName(accountId);if(!current.isEmpty())wanted=current;}
+        int initial=accounts.indexOf(wanted);if(initial<0)initial=0;
+        if(!accounts.isEmpty()){
+            accountId=db.accountId(accounts.get(initial));
+            accountSpin.setText(accounts.get(initial)+"  ▾");
+        }else{accountId=-1;accountSpin.setText("Konto auswählen  ▾");}
+        accountSpin.setOnClickListener(v->accountSelectionDialog());
+    }
+    void accountSelectionDialog(){
+        LinearLayout panel=column();panel.setPadding(dp(16),dp(14),dp(16),dp(12));panel.setBackground(shape(0xFFF0F7F2,24));
+        TextView heading=text("Konto auswählen",20,DARK,true);heading.setPadding(dp(6),dp(2),dp(6),dp(14));panel.addView(heading);
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();
+        for(int i=0;i<accounts.size();i++){
+            final String name=accounts.get(i);final int id=db.accountId(name);
+            LinearLayout item=row();item.setBackground(shape(0xFFFAFDFB,18));item.setPadding(dp(12),dp(11),dp(12),dp(11));
+            LinearLayout.LayoutParams itemParams=lp(-1,-2);itemParams.bottomMargin=dp(9);panel.addView(item,itemParams);
+            FrameLayout iconWrap=new FrameLayout(this);iconWrap.setBackground(shape(0xFFE0F0E6,30));
+            TextView symbol=text("▣",20,GREEN,true);symbol.setGravity(Gravity.CENTER);iconWrap.addView(symbol,new FrameLayout.LayoutParams(-1,-1));item.addView(iconWrap,lp(44,44));
+            LinearLayout details=column();LinearLayout.LayoutParams detailsParams=new LinearLayout.LayoutParams(0,-2,1);detailsParams.leftMargin=dp(12);item.addView(details,detailsParams);
+            details.addView(text(name,15,DARK,true));details.addView(text("Konto öffnen",12,0xFF718078,false));
+            boolean selected=id==accountId;item.addView(text(selected?"✓":"›",selected?21:25,selected?GREEN:0xFF718078,true));
+            item.setOnClickListener(v->{dialog.dismiss();accountId=id;getPreferences(0).edit().putString("last_account_name",name).apply();accountSpin.setText(name+"  ▾");refresh();});
+        }
+        Button close=button("Schliessen",GREEN);panel.addView(close,lp(-1,46));close.setOnClickListener(v->dialog.dismiss());
+        dialog.show();
+    }
     class MenuIconView extends View {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         MenuIconView(){super(MainActivity.this);setBackgroundColor(android.graphics.Color.TRANSPARENT);}
