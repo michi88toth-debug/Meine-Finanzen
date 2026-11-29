@@ -309,7 +309,7 @@ public class MainActivity extends AppCompatActivity {
         Spinner type=new Spinner(this);type.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Ausgabe","Einnahme"}));
         content.addView(text("Neue Fixkosten erfassen",14,DARK,true));content.addView(purpose,lp(-1,48));content.addView(amount,lp(-1,48));content.addView(type,lp(-1,48));
         LinearLayout buttons=row();content.addView(buttons,lp(-1,52));Button add=button("Hinzufügen",GREEN),close=button("Schliessen",0xFF68756E);
-        LinearLayout.LayoutParams bp=lp(0,44);bp.weight=1;bp.rightMargin=dp(5);buttons.addView(add,bp);// Schliessen-Button wird unten neben Zurück angezeigt.
+        LinearLayout.LayoutParams bp=lp(-1,44);buttons.addView(add,bp);// Zurück und Schliessen stehen darunter.
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Meine Fixkosten").setView(scrollableForm(content)).create();
         Runnable reload=()->{items.removeAllViews();Cursor c=db.fixedCosts(accountId);boolean any=false;
             while(c.moveToNext()){any=true;int id=c.getInt(0);String name=c.getString(1);double value=c.getDouble(2);boolean income=c.getInt(3)==1;
