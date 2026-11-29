@@ -75,24 +75,24 @@ public class MainActivity extends AppCompatActivity {
         plus.setOnClickListener(v->entryDialog(true,null));minus.setOnClickListener(v->entryDialog(false,null));
         LinearLayout filters=row();filters.setPadding(dp(16),dp(4),dp(16),dp(8));root.addView(filters,lp(-1,62));
         monthSpin=new Spinner(this);yearSpin=new Spinner(this);
-        monthSpin.setBackground(shape(0xFFE4F2E9,16));yearSpin.setBackground(shape(0xFFE4F2E9,16));
+        
         LinearLayout.LayoutParams fp=lp(132,48);fp.rightMargin=dp(8);filters.addView(monthSpin,fp);
         LinearLayout.LayoutParams yp=lp(78,48);filters.addView(yearSpin,yp);
-        monthSpin.setDropDownWidth(dp(132));yearSpin.setDropDownWidth(dp(78));
+        monthSpin.setDropDownWidth(getResources().getDisplayMetrics().widthPixels-dp(32));yearSpin.setDropDownWidth(dp(144));
         SortIconView filterButton=new SortIconView();filterButton.setContentDescription("Sortierung filtern");LinearLayout.LayoutParams filterParams=lp(48,48);filterParams.leftMargin=dp(8);filters.addView(filterButton,filterParams);filterButton.setOnClickListener(v->showSortFilterDialog());
         setupFilters();
         ScrollView sc=new ScrollView(this);sc.setFillViewport(false);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         list=column();list.setPadding(dp(16),dp(2),dp(16),dp(12));sc.addView(list);
         LinearLayout exportWrap=row();exportWrap.setPadding(dp(16),dp(4),dp(16),dp(8));root.addView(exportWrap,lp(-1,56));Button export=button("Export",0xFF356B9A),insertFixed=button("Fixkosten einfügen",GREEN);LinearLayout.LayoutParams ep=lp(0,48);ep.weight=1;ep.rightMargin=dp(5);exportWrap.addView(export,ep);LinearLayout.LayoutParams ip=lp(0,48);ip.weight=1;ip.leftMargin=dp(5);exportWrap.addView(insertFixed,ip);export.setOnClickListener(v->exportDialog());insertFixed.setOnClickListener(v->insertFixedCosts());
         LinearLayout footer=row();footer.setBackgroundColor(0xFFFFFFFF);footer.setElevation(dp(8));footer.setPadding(dp(10),dp(10),dp(10),dp(10));root.addView(footer,lp(-1,72));
-        expenses=text("Ausgaben\nCHF 0.00",13,RED,true);incomes=text("Einnahmen\nCHF 0.00",13,GREEN,true);balance=text("Saldo\nCHF 0.00",13,BLUE,true);
+        expenses=text("Ausgaben\nCHF 0.00",13,RED,true);incomes=text("Einnahmen\nCHF 0.00",13,GREEN,true);balance=text("Saldo\nCHF 0.00",14,BLUE,true);balance.setTypeface(android.graphics.Typeface.create("sans-serif-black",android.graphics.Typeface.NORMAL));
         for(TextView t:new TextView[]{expenses,incomes,balance}){t.setGravity(Gravity.CENTER);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);footer.addView(t,p);}
         reloadAccounts();refresh();
     }
     void setupFilters(){
-        ArrayList<String> ms=new ArrayList<>(Arrays.asList(months));monthSpin.setAdapter(new FilterSpinnerAdapter(ms));monthSpin.setSelection(Math.max(0,Math.min(12,selectedMonth-1)));
+        ArrayList<String> ms=new ArrayList<>(Arrays.asList(months));monthSpin.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,ms));monthSpin.setSelection(Math.max(0,Math.min(12,selectedMonth-1)));
         ArrayList<String> ys=new ArrayList<>();int y=Calendar.getInstance().get(Calendar.YEAR);for(int i=y-8;i<=2040;i++)ys.add(""+i);
-        yearSpin.setAdapter(new FilterSpinnerAdapter(ys));yearSpin.setSelection(ys.indexOf(""+selectedYear));
+        yearSpin.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,ys));yearSpin.setSelection(ys.indexOf(""+selectedYear));
         monthSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){selectedMonth=pos==12?0:pos+1;refresh();}});
         yearSpin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){selectedYear=Integer.parseInt(ys.get(pos));refresh();}});
     }
@@ -187,7 +187,7 @@ public class MainActivity extends AppCompatActivity {
             TextView val=text((income?"+ ":"− ")+money(amount),15,income?GREEN:RED,true);card.addView(val);
             card.setOnClickListener(v->confirmEdit(id,purpose,date,amount,income));
         }
-        c.close();expenses.setText("Ausgaben\n"+money(exp));incomes.setText("Einnahmen\n"+money(inc));balance.setText("Saldo\n"+money(transfer+inc-exp));balance.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);balance.setGravity(Gravity.CENTER);
+        c.close();expenses.setText("Ausgaben\n"+money(exp));incomes.setText("Einnahmen\n"+money(inc));balance.setText("Saldo\n"+money(transfer+inc-exp));balance.setTypeface(android.graphics.Typeface.create("sans-serif-black",android.graphics.Typeface.NORMAL));balance.setGravity(Gravity.CENTER);
     }
     String money(double n){return String.format(Locale.GERMANY,"CHF %,.2f",n);}
     ScrollView scrollableForm(View content){
