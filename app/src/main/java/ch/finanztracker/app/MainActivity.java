@@ -84,7 +84,7 @@ public class MainActivity extends AppCompatActivity {
         list=column();list.setPadding(dp(16),dp(2),dp(16),dp(12));sc.addView(list);
         LinearLayout exportWrap=row();exportWrap.setPadding(dp(16),dp(4),dp(16),dp(8));root.addView(exportWrap,lp(-1,56));Button export=button("Export",0xFF356B9A),insertFixed=button("Fixkosten einfügen",GREEN);LinearLayout.LayoutParams ep=lp(0,48);ep.weight=1;ep.rightMargin=dp(5);exportWrap.addView(export,ep);LinearLayout.LayoutParams ip=lp(0,48);ip.weight=1;ip.leftMargin=dp(5);exportWrap.addView(insertFixed,ip);export.setOnClickListener(v->exportDialog());insertFixed.setOnClickListener(v->insertFixedCosts());
         LinearLayout footer=row();footer.setBackgroundColor(0xFFFFFFFF);footer.setElevation(dp(8));footer.setPadding(dp(10),dp(10),dp(10),dp(10));root.addView(footer,lp(-1,72));
-        expenses=text("Ausgaben\nCHF 0.00",13,RED,true);incomes=text("Einnahmen\nCHF 0.00",13,GREEN,true);balance=text("Saldo\nCHF 0.00",14,BLUE,true);balance.setTypeface(android.graphics.Typeface.create("sans-serif-black",android.graphics.Typeface.NORMAL));
+        expenses=text("Ausgaben\nCHF 0.00",13,RED,true);incomes=text("Einnahmen\nCHF 0.00",13,GREEN,true);balance=text("Saldo\nCHF 0.00",14,BLUE,true);balance.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD));balance.setPaintFlags(balance.getPaintFlags()|android.graphics.Paint.FAKE_BOLD_TEXT_FLAG);
         for(TextView t:new TextView[]{expenses,incomes,balance}){t.setGravity(Gravity.CENTER);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);footer.addView(t,p);}
         reloadAccounts();refresh();
     }
