@@ -38,7 +38,7 @@ public class MainActivity extends AppCompatActivity {
     final ExecutorService cloudExecutor=Executors.newSingleThreadExecutor();
     String activeReceiptPath=""; String pendingReceiptCapturePath=""; String pendingReceiptPdfPath=""; TextView receiptAddButton;
 
-    @Override public void onCreate(Bundle b){super.onCreate(b); getWindow().setStatusBarColor(GREEN); getWindow().setNavigationBarColor(GREEN); getWindow().getDecorView().setSystemUiVisibility(0); getWindow().getDecorView().setBackgroundColor(GREEN); db=new DB(this); ensureAccount(); showBudgetProSplash();}
+    @Override public void onCreate(Bundle b){super.onCreate(b); getWindow().setStatusBarColor(GREEN); getWindow().setNavigationBarColor(GREEN); getWindow().getDecorView().setSystemUiVisibility(0); getWindow().getDecorView().setBackgroundColor(GREEN); db=new DB(this); ensureAccount(); buildUI(); checkPin();}
     void showBudgetProSplash(){
         FrameLayout splash=new FrameLayout(this);splash.setBackgroundColor(GREEN);setContentView(splash);
         LinearLayout content=column();content.setGravity(Gravity.CENTER);splash.addView(content,new FrameLayout.LayoutParams(-1,-1));
