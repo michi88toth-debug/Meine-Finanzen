@@ -38,7 +38,17 @@ public class MainActivity extends AppCompatActivity {
     final ExecutorService cloudExecutor=Executors.newSingleThreadExecutor();
     String activeReceiptPath=""; String pendingReceiptCapturePath=""; String pendingReceiptPdfPath=""; TextView receiptAddButton;
 
-    @Override public void onCreate(Bundle b){super.onCreate(b); getWindow().setStatusBarColor(0xFF126B43); getWindow().setNavigationBarColor(0xFFFFFFFF); getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); getWindow().getDecorView().setBackgroundColor(GREEN); db=new DB(this); ensureAccount(); buildUI(); checkPin();}
+    @Override public void onCreate(Bundle b){super.onCreate(b); getWindow().setStatusBarColor(GREEN); getWindow().setNavigationBarColor(GREEN); getWindow().getDecorView().setSystemUiVisibility(0); getWindow().getDecorView().setBackgroundColor(GREEN); db=new DB(this); ensureAccount(); showBudgetProSplash();}
+    void showBudgetProSplash(){
+        FrameLayout splash=new FrameLayout(this);splash.setBackgroundColor(GREEN);setContentView(splash);
+        LinearLayout content=column();content.setGravity(Gravity.CENTER);splash.addView(content,new FrameLayout.LayoutParams(-1,-1));
+        ImageView coin=new ImageView(this);coin.setImageResource(R.drawable.ic_coin);coin.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams coinParams=lp(156,156);coinParams.bottomMargin=dp(18);content.addView(coin,coinParams);
+        TextView wordmark=text("BudgetPro",38,0xFFFFFFFF,true);android.text.SpannableString name=new android.text.SpannableString("BudgetPro");name.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFD45A),6,9,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);wordmark.setText(name);wordmark.setGravity(Gravity.CENTER);wordmark.setLetterSpacing(-0.02f);wordmark.setAlpha(0f);wordmark.setScaleX(.92f);wordmark.setScaleY(.92f);content.addView(wordmark,lp(-1,-2));
+        coin.setAlpha(0f);coin.setScaleX(.72f);coin.setScaleY(.72f);
+        coin.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(650).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(()->wordmark.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(new android.view.animation.DecelerateInterpolator()).start()).start();
+        splash.postDelayed(()->{getWindow().setStatusBarColor(0xFF126B43);getWindow().setNavigationBarColor(0xFFFFFFFF);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);buildUI();checkPin();},1500);
+    }
 
     @Override protected void onStop(){super.onStop();needsUnlockOnResume=true;scheduleAutomaticBackup();}
     @Override protected void onResume(){super.onResume();updatePeriodToCurrent();if(needsUnlockOnResume){needsUnlockOnResume=false;checkPin();}}
