@@ -184,6 +184,7 @@ fun PlayerScreen() {
         current = cloudTracks[index].name.substringAfterLast(" · ")
     }
 
+    if (showSettings) AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Einstellungen") }, text = { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Column(Modifier.weight(1f)) { Text("Interpret weiterspielen"); Text("Nach Album oder Titel weitere Songs dieses Interpreten zufällig abspielen.", style = MaterialTheme.typography.bodySmall, color = Color.Gray) }; Switch(checked = continueArtist, onCheckedChange = { continueArtist = it; ctx.getSharedPreferences("cm_settings", 0).edit().putBoolean("continue_artist", it).apply() }) } }, confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Fertig") } })
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF1ED760), background = Color(0xFF101411))) {
         if (folderDialog) {
             AlertDialog(
@@ -246,8 +247,7 @@ fun PlayerScreen() {
         }
         Scaffold(containerColor = Color(0xFF101411)) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(18.dp)) {
-                Text("CloudMusic", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF1ED760))
-                Text("Deine Musik. Deine Cloud.", color = Color.LightGray)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Column { Text("CloudMusic", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF1ED760)); Text("Deine Musik. Deine Cloud.", color = Color.LightGray) }; IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Einstellungen", tint = Color.White) } }
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Titel, Interpret oder Album suchen") }, leadingIcon = { Icon(Icons.Default.Search, null) })
                 Spacer(Modifier.height(8.dp))
