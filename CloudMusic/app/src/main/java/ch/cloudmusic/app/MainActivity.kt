@@ -529,10 +529,28 @@ fun PlayerScreen() {
         Scaffold(
             containerColor = Color(0xFF101411),
             bottomBar = {
-                NavigationBar(containerColor = Color(0xFF171F1A), contentColor = Color.White) {
-                    NavigationBarItem(selected = homeTab == 0, onClick = { homeTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Start") })
-                    NavigationBarItem(selected = homeTab == 1, onClick = { homeTab = 1 }, icon = { Icon(Icons.Default.Search, null) }, label = { Text("Suchen") })
-                    NavigationBarItem(selected = homeTab == 2, onClick = { homeTab = 2 }, icon = { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Bibliothek") })
+                Column {
+                    val miniTitle = if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch" else current
+                    Surface(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).clickable { showExpandedPlayer = true }, color = Color(0xFF173F37), shape = RoundedCornerShape(18.dp)) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Surface(Modifier.size(46.dp), shape = RoundedCornerShape(10.dp), color = Color(0xFF285A4E)) {
+                                Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = Color.White) }
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(miniTitle, color = Color.White, maxLines = 1, style = MaterialTheme.typography.titleSmall)
+                                Text(if (audiobookMode) "Hörbuchplayer" else "CloudMusic", color = Color(0xFFB9D4CC), maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                            }
+                            IconButton(onClick = { if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else it.play() } else controller?.let { if (it.isPlaying) it.pause() else it.play() } }) {
+                                Icon(if ((if (audiobookMode) audiobookController?.isPlaying else isPlaying) == true) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color(0xFF1ED760))
+                            }
+                        }
+                    }
+                    NavigationBar(containerColor = Color(0xFF171F1A), contentColor = Color.White) {
+                        NavigationBarItem(selected = homeTab == 0, onClick = { homeTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Start") })
+                        NavigationBarItem(selected = homeTab == 1, onClick = { homeTab = 1 }, icon = { Icon(Icons.Default.Search, null) }, label = { Text("Suchen") })
+                        NavigationBarItem(selected = homeTab == 2, onClick = { homeTab = 2 }, icon = { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Bibliothek") })
+                    }
                 }
             }
         ) { padding ->
@@ -545,9 +563,9 @@ fun PlayerScreen() {
                     Box {
                         TextButton(onClick = { menuExpanded = true }) { Text("Menü", color = Color.White) }
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                            DropdownMenuItem(text = { Text("Mit OneDrive verbinden") }, onClick = { menuExpanded = false; openOneDriveFolderPicker() })
                             DropdownMenuItem(text = { Text("Datenbank aktualisieren") }, onClick = { menuExpanded = false; rescanSavedLibrary(audiobookMode) })
                             if (!audiobookMode) DropdownMenuItem(text = { Text("Einstellungen") }, onClick = { menuExpanded = false; showSettings = true })
-                            if (audiobookMode) DropdownMenuItem(text = { Text("Sleeptimer") }, onClick = { menuExpanded = false; showSleepTimer = true })
                             DropdownMenuItem(text = { Text("Bibliothek zurücksetzen") }, onClick = { menuExpanded = false; showResetConfirm = true })
                         }
                     }
@@ -577,8 +595,7 @@ fun PlayerScreen() {
                                         IconButton(onClick = { if (audiobookMode) audiobookController?.seekToNext() else controller?.seekToNext() }) { Icon(Icons.Default.SkipNext, null, tint = Color.White) }
                                         if (!audiobookMode) IconButton(onClick = { controller?.let { it.repeatMode = (it.repeatMode + 1) % 3; repeatMode = it.repeatMode } }) { Icon(Icons.Default.Repeat, null, tint = if (repeatMode != 0) Color(0xFF1ED760) else Color.LightGray) }
                                     }
-                                    if (audiobookMode) TextButton(onClick = { showSleepTimer = true }) { Text("Sleeptimer einstellen", color = Color(0xFF1ED760)) }
-                                }
+                                        }
                             }
                             if (audiobookMode) {
                                 Text("HÖRBÜCHER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
