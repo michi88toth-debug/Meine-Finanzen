@@ -412,58 +412,52 @@ fun PlayerScreen() {
     if (showSleepTimer) {
         AlertDialog(
             onDismissRequest = { showSleepTimer = false },
-            title = { Text("Hörbuch-Sleeptimer") },
+            title = { Text("Sleeptimer") },
             text = {
                 Column {
-                    Text("Abschalten nach: $sleepMinutes Minuten")
+                    Text("Player nach $sleepMinutes Minuten anhalten")
                     Slider(value = sleepMinutes.toFloat(), onValueChange = { sleepMinutes = it.toInt().coerceIn(1, 720) }, valueRange = 1f..720f)
-                    Text("Beim nächsten Öffnen zurückspringen: $rewindMinutes Minuten")
-                    Slider(value = rewindMinutes.toFloat(), onValueChange = { rewindMinutes = it.toInt().coerceIn(0, 60) }, valueRange = 0f..60f)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    ctx.startService(Intent(ctx, AudiobookPlaybackService::class.java).setAction(AudiobookPlaybackService.ACTION_START_TIMER).putExtra(AudiobookPlaybackService.EXTRA_MINUTES, sleepMinutes))
+                    val service = if (audiobookMode) AudiobookPlaybackService::class.java else PlaybackService::class.java
+                    ctx.startService(Intent(ctx, service).setAction(AudiobookPlaybackService.ACTION_START_TIMER).putExtra(AudiobookPlaybackService.EXTRA_MINUTES, sleepMinutes))
                     showSleepTimer = false
                     status = "Sleeptimer auf $sleepMinutes Minuten gestellt."
                 }) { Text("Starten") }
             },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        ctx.startService(Intent(ctx, AudiobookPlaybackService::class.java).setAction(AudiobookPlaybackService.ACTION_CANCEL_TIMER))
-                        showSleepTimer = false
-                        status = "Sleeptimer abgebrochen."
-                    }) { Text("Abbrechen") }
-                    TextButton(onClick = { showSleepTimer = false }) { Text("Schliessen") }
-                }
-            }
+            dismissButton = { TextButton(onClick = { showSleepTimer = false }) { Text("Abbrechen") } }
         )
     }
     if (showResumePrompt) {
+        val prefsName = if (audiobookMode) "cm_audiobooks" else "cm_sleep"
         AlertDialog(
-            onDismissRequest = { showResumePrompt = false },
-            title = { Text("Hörbuch fortsetzen?") },
+            onDismissRequest = {
+                ctx.getSharedPreferences(prefsName, 0).edit().putBoolean("sleep_expired", false).apply()
+                showResumePrompt = false
+            },
+            title = { Text("Sleeptimer abgelaufen") },
             text = {
                 Column {
-                    Text("Der Sleeptimer ist abgelaufen. Möchtest du ganz zum Anfang oder etwas zurückspringen?")
-                    Text("Zurückspringen: $rewindMinutes Minuten")
+                    Text("Möchtest du beim Fortsetzen etwas zurückspringen?")
+                    Text("$rewindMinutes Minuten zurück")
                     Slider(value = rewindMinutes.toFloat(), onValueChange = { rewindMinutes = it.toInt().coerceIn(0, 60) }, valueRange = 0f..60f)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    audiobookController?.let { it.seekTo(0); }
-                    ctx.getSharedPreferences("cm_audiobooks", 0).edit().putBoolean("sleep_expired", false).apply()
+                    val active = if (audiobookMode) audiobookController else controller
+                    active?.let { it.seekTo((it.currentPosition - rewindMinutes * 60_000L).coerceAtLeast(0L)) }
+                    ctx.getSharedPreferences(prefsName, 0).edit().putBoolean("sleep_expired", false).apply()
                     showResumePrompt = false
-                }) { Text("Ganz zurück") }
+                }) { Text("Bestätigen") }
             },
             dismissButton = {
                 TextButton(onClick = {
-                    audiobookController?.let { it.seekTo((it.currentPosition - rewindMinutes * 60_000L).coerceAtLeast(0L)) }
-                    ctx.getSharedPreferences("cm_audiobooks", 0).edit().putBoolean("sleep_expired", false).apply()
+                    ctx.getSharedPreferences(prefsName, 0).edit().putBoolean("sleep_expired", false).apply()
                     showResumePrompt = false
-                }) { Text("$rewindMinutes Min. zurück") }
+                }) { Text("Abbrechen") }
             }
         )
     }
