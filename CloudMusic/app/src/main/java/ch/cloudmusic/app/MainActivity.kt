@@ -106,29 +106,30 @@ fun PlayerScreen() {
         }
         songs = restored.map { it.first }; names = restored.map { it.second }
 
+    }
+    
+    LaunchedEffect(busy) {
+        if (!busy) return@LaunchedEffect
         val scanPrefs = ctx.getSharedPreferences("cm_scan", 0)
         while (true) {
             val running = scanPrefs.getBoolean("running", false)
             val finished = scanPrefs.getBoolean("finished", false)
-            if (running || scanPrefs.contains("status")) {
-                val count = scanPrefs.getInt("count", 0)
-                val scanStatus = scanPrefs.getString("status", null)
-                if (!scanStatus.isNullOrBlank()) status = scanStatus
-                busy = running
-                if (finished) {
-                    try {
-                        val json = ctx.openFileInput("cloudmusic_tracks.json").bufferedReader().use { it.readText() }
-                        val array = JSONArray(json)
-                        cloudTracks = (0 until array.length()).map { i ->
-                            val item = array.getJSONObject(i)
-                            CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
-                        }
-                        status = cloudTracks.size.toString() + " Titel geladen."
-                    } catch (e: Exception) { status = "Bibliothek geladen, Liste konnte nicht geöffnet werden: " + (e.message ?: "") }
-                    break
-                }
-                if (!running && !finished && scanPrefs.contains("status")) break
+            val scanStatus = scanPrefs.getString("status", null)
+            if (!scanStatus.isNullOrBlank()) status = scanStatus
+            if (finished) {
+                try {
+                    val json = ctx.openFileInput("cloudmusic_tracks.json").bufferedReader().use { it.readText() }
+                    val array = JSONArray(json)
+                    cloudTracks = (0 until array.length()).map { i ->
+                        val item = array.getJSONObject(i)
+                        CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
+                    }
+                    status = cloudTracks.size.toString() + " Titel geladen."
+                } catch (e: Exception) { status = "Bibliothek geladen, Liste konnte nicht geöffnet werden: " + (e.message ?: "") }
+                busy = false
+                break
             }
+            if (!running && !finished) { busy = false; break }
             delay(1000)
         }
     }
