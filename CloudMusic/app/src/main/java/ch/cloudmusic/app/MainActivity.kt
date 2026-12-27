@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
@@ -147,9 +148,16 @@ fun PlayerScreen() {
 
     fun playCloud(index: Int) {
         val player = controller ?: run { status = "Player startet noch."; return }
-        val media = cloudTracks.map { MediaItem.fromUri(Uri.parse(it.streamUrl)) }
+        val media = cloudTracks.map { track ->
+            val path = track.name.substringBeforeLast(" · ", "")
+            val title = track.name.substringAfterLast(" · ")
+            val artist = path.substringBefore("/", path)
+            val album = path.substringAfter("/", "")
+            val metadata = MediaMetadata.Builder().setTitle(title).setArtist(artist).setAlbumTitle(album).build()
+            MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(metadata).build()
+        }
         player.setMediaItems(media, index, 0); player.prepare(); player.play()
-        current = cloudTracks[index].name
+        current = cloudTracks[index].name.substringAfterLast(" · ")
     }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF1ED760), background = Color(0xFF101411))) {
