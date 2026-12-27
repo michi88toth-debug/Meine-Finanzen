@@ -886,7 +886,46 @@ fun PlayerScreen() {
                                     }
                                 }
                             }
-                            if (!audiobookMode) {
+                            if (activePlaylist != null && !audiobookMode) {
+                                val playlist = activePlaylist!!
+                                val ids = if (playlistEditMode) draftPlaylistIds else playlists[playlist].orEmpty()
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    IconButton(onClick = { activePlaylist = null; playlistEditMode = false }) { Icon(Icons.Default.SkipPrevious, "Zurück", tint = Color.White) }
+                                    Text(playlist, color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { renamePlaylistName = playlist; showRenamePlaylist = true }) { Icon(Icons.Default.Edit, "Umbenennen", tint = Color.White) }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    TextButton(onClick = {
+                                        if (playlistEditMode) {
+                                            playlists = playlists + (playlist to draftPlaylistIds)
+                                            val arr = JSONArray()
+                                            playlists.forEach { (title, trackIds) -> val idArray = JSONArray(); trackIds.forEach { idArray.put(it) }; arr.put(org.json.JSONObject().put("name", title).put("ids", idArray)) }
+                                            ctx.getSharedPreferences("cm_playlists", 0).edit().putString("items", arr.toString()).apply()
+                                            playlistEditMode = false
+                                            status = "Reihenfolge gespeichert."
+                                        } else {
+                                            draftPlaylistIds = playlists[playlist].orEmpty()
+                                            playlistEditMode = true
+                                        }
+                                    }) { Text(if (playlistEditMode) "Speichern" else "Bearbeiten", color = Color(0xFF1ED760)) }
+                                }
+                                if (ids.isEmpty()) Text("Diese Playlist ist noch leer.", color = Color.LightGray)
+                                ids.forEachIndexed { index, trackId ->
+                                    val track = cloudTracks.firstOrNull { it.id == trackId }
+                                    if (track != null) {
+                                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f).clickable { if (!playlistEditMode) playCloud(cloudTracks.indexOf(track)) }.padding(10.dp)) {
+                                                Text(track.name.substringAfterLast(" · "), color = Color.White)
+                                                Text(artistOf(track) + " · " + albumOf(track), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                            if (playlistEditMode) {
+                                                IconButton(enabled = index > 0, onClick = { val list = draftPlaylistIds.toMutableList(); val item = list.removeAt(index); list.add(index - 1, item); draftPlaylistIds = list }) { Icon(Icons.Default.ArrowUpward, "Nach oben", tint = if (index > 0) Color.White else Color.DarkGray) }
+                                                IconButton(enabled = index < ids.lastIndex, onClick = { val list = draftPlaylistIds.toMutableList(); val item = list.removeAt(index); list.add(index + 1, item); draftPlaylistIds = list }) { Icon(Icons.Default.ArrowDownward, "Nach unten", tint = if (index < ids.lastIndex) Color.White else Color.DarkGray) }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if (!audiobookMode) {
                                 Text("KÜNSTLER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
                                 val artists = cloudTracks.map { artistOf(it) }.distinct().sortedBy { it.lowercase() }
                                 if (artists.isEmpty()) Text("Noch keine Künstler – verbinde OneDrive über das Menü.", color = Color.LightGray)
@@ -910,7 +949,10 @@ fun PlayerScreen() {
                                         }
                                     }
                                 }
-                                Text("PLAYLISTS", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text("PLAYLISTS", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                    FilledIconButton(onClick = { playlistName = ""; showCreatePlaylist = true }, modifier = Modifier.size(42.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) { Icon(Icons.Default.Add, "Playlist erstellen") }
+                                }
                                 val lists = playlists.entries.sortedBy { it.key.lowercase() }
                                 if (lists.isEmpty()) Text("Noch keine Playlists erstellt.", color = Color.LightGray)
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -922,9 +964,6 @@ fun PlayerScreen() {
                                             }
                                         }
                                     }
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    TextButton(enabled = selectedTrackIds.isNotEmpty(), onClick = { playlistName = ""; showCreatePlaylist = true }) { Text("Playlist erstellen", color = Color(0xFF1ED760)) }
                                 }
                             } else {
                                 Text("HÖRBÜCHER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
