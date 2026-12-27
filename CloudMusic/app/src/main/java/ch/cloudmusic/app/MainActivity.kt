@@ -644,9 +644,9 @@ fun PlayerScreen() {
                         }
                     }
                     NavigationBar(containerColor = Color(0xFF171F1A), contentColor = Color.White) {
-                        NavigationBarItem(selected = homeTab == 0, onClick = { homeTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Start") })
-                        NavigationBarItem(selected = homeTab == 1, onClick = { homeTab = 1 }, icon = { Icon(Icons.Default.Search, null) }, label = { Text("Suchen") })
-                        NavigationBarItem(selected = homeTab == 2, onClick = { homeTab = 2 }, icon = { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Bibliothek") })
+                        NavigationBarItem(selected = homeTab == 0 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; homeTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Start") })
+                        NavigationBarItem(selected = homeTab == 1 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; homeTab = 1 }, icon = { Icon(Icons.Default.Search, null) }, label = { Text("Suchen") })
+                        NavigationBarItem(selected = homeTab == 2 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; homeTab = 2 }, icon = { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Bibliothek") })
                     }
                 }
             }
@@ -668,10 +668,10 @@ fun PlayerScreen() {
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(bottom = 14.dp).height(48.dp).background(Color(0xFF202923), RoundedCornerShape(16.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(Modifier.weight(1f).fillMaxHeight().clickable { audiobookMode = false; homeTab = 0 }, shape = RoundedCornerShape(12.dp), color = if (!audiobookMode) Color(0xFF1ED760) else Color.Transparent) {
+                    Surface(Modifier.weight(1f).fillMaxHeight().clickable { audiobookMode = false; selectedArtist = null; selectedArtistAlbum = null; homeTab = 0 }, shape = RoundedCornerShape(12.dp), color = if (!audiobookMode) Color(0xFF1ED760) else Color.Transparent) {
                         Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text("♫  Musikplayer", color = if (!audiobookMode) Color(0xFF07140B) else Color.White) }
                     }
-                    Surface(Modifier.weight(1f).fillMaxHeight().clickable { audiobookMode = true; homeTab = 0 }, shape = RoundedCornerShape(12.dp), color = if (audiobookMode) Color(0xFF1ED760) else Color.Transparent) {
+                    Surface(Modifier.weight(1f).fillMaxHeight().clickable { audiobookMode = true; selectedArtist = null; selectedArtistAlbum = null; homeTab = 0 }, shape = RoundedCornerShape(12.dp), color = if (audiobookMode) Color(0xFF1ED760) else Color.Transparent) {
                         Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text("▣  Hörbuchplayer", color = if (audiobookMode) Color(0xFF07140B) else Color.White) }
                     }
                 }
