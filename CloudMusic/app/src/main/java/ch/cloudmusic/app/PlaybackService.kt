@@ -44,6 +44,7 @@ class LibraryScanService : Service() {
         const val ACTION_SCAN = "ch.cloudmusic.app.SCAN_LIBRARY"
         const val EXTRA_FOLDER_ID = "folder_id"
         const val EXTRA_FOLDER_NAME = "folder_name"
+        const val EXTRA_IS_AUDIOBOOK = "is_audiobook"
         private const val CHANNEL_ID = "library_scan"
         private const val NOTIFICATION_ID = 2401
     }
@@ -63,6 +64,9 @@ class LibraryScanService : Service() {
         if (intent?.action != ACTION_SCAN) { stopSelf(startId); return START_NOT_STICKY }
         val folderId = intent.getStringExtra(EXTRA_FOLDER_ID) ?: run { stopSelf(startId); return START_NOT_STICKY }
         val folderName = intent.getStringExtra(EXTRA_FOLDER_NAME) ?: "OneDrive"
+        val isAudiobook = intent.getBooleanExtra(EXTRA_IS_AUDIOBOOK, false)
+        val prefsName = if (isAudiobook) "cm_audiobook_scan" else "cm_scan"
+        val outputName = if (isAudiobook) "cloudmusic_audiobooks.json" else "cloudmusic_tracks.json"
         startAsForeground(makeNotification("Verbinde mit OneDrive …"))
         try {
             val pm = getSystemService(POWER_SERVICE) as PowerManager
@@ -73,7 +77,7 @@ class LibraryScanService : Service() {
         } catch (_: Exception) { }
 
         jobScope.launch {
-            val prefs = getSharedPreferences("cm_scan", MODE_PRIVATE)
+            val prefs = getSharedPreferences(prefsName, MODE_PRIVATE)
             prefs.edit().putBoolean("running", true).putBoolean("finished", false)
                 .putString("status", "Bibliothek wird durchsucht …").putInt("count", 0).apply()
             try {
@@ -87,7 +91,7 @@ class LibraryScanService : Service() {
                 tracks.forEach { track ->
                     array.put(JSONObject().put("id", track.id).put("name", track.name).put("url", track.streamUrl))
                 }
-                openFileOutput("cloudmusic_tracks.json", MODE_PRIVATE).use { it.write(array.toString().toByteArray(Charsets.UTF_8)) }
+                openFileOutput(outputName, MODE_PRIVATE).use { it.write(array.toString().toByteArray(Charsets.UTF_8)) }
                 prefs.edit().putBoolean("running", false).putBoolean("finished", true)
                     .putInt("count", tracks.size).putString("status", tracks.size.toString() + " Titel geladen.").apply()
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, makeNotification(tracks.size.toString() + " Titel geladen"))
