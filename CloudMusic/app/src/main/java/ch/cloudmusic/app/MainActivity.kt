@@ -610,26 +610,31 @@ fun PlayerScreen() {
                 when (homeTab) {
                     0 -> {
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF202923))) {
-                                Column(Modifier.padding(16.dp)) {
-                                    Text("JETZT LÄUFT", color = Color(0xFF1ED760), style = MaterialTheme.typography.labelSmall)
-                                    Text(if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch ausgewählt" else current, color = Color.White, style = MaterialTheme.typography.titleLarge, maxLines = 2)
-                                    Spacer(Modifier.height(8.dp))
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        IconButton(onClick = { val p = if (audiobookMode) audiobookController else controller; p?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled; shuffleEnabled = it.shuffleModeEnabled } }) { Icon(Icons.Default.Shuffle, null, tint = if (shuffleEnabled) Color(0xFF1ED760) else Color.LightGray) }
-                                        IconButton(onClick = { if (audiobookMode) audiobookController?.seekToPrevious() else controller?.seekToPrevious() }) { Icon(Icons.Default.SkipPrevious, null, tint = Color.White) }
-                                        FilledIconButton(onClick = { if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else it.play() } else controller?.let { if (it.isPlaying) it.pause() else it.play() } }, modifier = Modifier.size(58.dp), shape = CircleShape) {
-                                            Icon(if ((if (audiobookMode) audiobookController?.isPlaying else isPlaying) == true) Icons.Default.Pause else Icons.Default.PlayArrow, null)
-                                        }
-                                        IconButton(onClick = { if (audiobookMode) audiobookController?.seekToNext() else controller?.seekToNext() }) { Icon(Icons.Default.SkipNext, null, tint = Color.White) }
-                                        IconButton(onClick = { val p = if (audiobookMode) audiobookController else controller; p?.let { it.repeatMode = (it.repeatMode + 1) % 3; repeatMode = it.repeatMode } }) { Icon(Icons.Default.Repeat, null, tint = if (repeatMode != 0) Color(0xFF1ED760) else Color.LightGray) }
+                            Text("ZU LETZT GEHÖRT", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
+                            if (!audiobookMode) {
+                                val recent = recentTracks.mapNotNull { id -> cloudTracks.firstOrNull { it.id == id } }
+                                if (recent.isEmpty()) Text("Hier erscheinen deine zuletzt gehörten Titel.", color = Color.LightGray)
+                                recent.forEach { track ->
+                                    Row(Modifier.fillMaxWidth().clickable { playCloud(cloudTracks.indexOf(track)) }.padding(vertical = 7.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Icon(Icons.Default.History, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(10.dp))
+                                        Column { Text(track.name.substringAfterLast(" · "), color = Color.White); Text(artistOf(track) + " · " + albumOf(track), color = Color.LightGray, style = MaterialTheme.typography.bodySmall) }
                                     }
                                 }
-                            }
-                            if (busy || audiobookBusy) {
-                                val prefs = ctx.getSharedPreferences(if (audiobookMode) "cm_audiobook_scan" else "cm_scan", 0)
-                                Text("OneDrive-Scan: " + prefs.getInt("count", 0) + " Titel gefunden …", color = Color.LightGray)
-                                LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFF1ED760))
+                                Spacer(Modifier.height(8.dp))
+                                Text("FAVORITEN", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
+                                if (favoriteArtists.isEmpty()) Text("Markiere Künstler mit dem Stern, um sie hier zu speichern.", color = Color.LightGray)
+                                favoriteArtists.sortedBy { it.lowercase() }.forEach { artist ->
+                                    Row(Modifier.fillMaxWidth().clickable { selectedArtist = artist; showArtistAlbums = false }.padding(vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Star, null, tint = Color(0xFFFFD54F)); Spacer(Modifier.width(10.dp)); Text(artist, color = Color.White)
+                                    }
+                                }
+                            } else {
+                                Text("Deine Hörbücher findest du in der Bibliothek.", color = Color.LightGray)
+                                if (audiobookBusy) {
+                                    val p = ctx.getSharedPreferences("cm_audiobook_scan", 0)
+                                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFF1ED760))
+                                    Text(p.getInt("count", 0).toString() + " Hörbuchtitel gefunden", color = Color.LightGray)
+                                }
                             }
                         }
                     }
