@@ -62,11 +62,20 @@ class LibraryScanService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action != ACTION_SCAN) { stopSelf(startId); return START_NOT_STICKY }
-        val folderId = intent.getStringExtra(EXTRA_FOLDER_ID) ?: run { stopSelf(startId); return START_NOT_STICKY }
-        val folderName = intent.getStringExtra(EXTRA_FOLDER_NAME) ?: "OneDrive"
+        if (intent?.action != ACTION_SCAN) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val isAudiobook = intent.getBooleanExtra(EXTRA_IS_AUDIOBOOK, false)
         val prefsName = if (isAudiobook) "cm_audiobook_scan" else "cm_scan"
+        val scanPrefs = getSharedPreferences(prefsName, MODE_PRIVATE)
+        val folderId = intent.getStringExtra(EXTRA_FOLDER_ID)?.takeIf { it.isNotBlank() } ?: run {
+            scanPrefs.edit().putBoolean("running", false).putBoolean("finished", false)
+                .putString("status", "Kein OneDrive-Ordner übergeben (Ordner-ID fehlt).").apply()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        val folderName = intent.getStringExtra(EXTRA_FOLDER_NAME) ?: "OneDrive"
         val outputName = if (isAudiobook) "cloudmusic_audiobooks.json" else "cloudmusic_tracks.json"
         startAsForeground(makeNotification("Verbinde mit OneDrive …"))
         try {
@@ -97,8 +106,16 @@ class LibraryScanService : Service() {
                     .putInt("count", tracks.size).putString("status", tracks.size.toString() + " Titel geladen.").apply()
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, makeNotification(tracks.size.toString() + " Titel geladen"))
             } catch (e: Exception) {
+                val detail = e.javaClass.simpleName + ": " + (e.message ?: "keine Fehlermeldung")
+                try {
+                    openFileOutput("cloudmusic_import_error.txt", MODE_PRIVATE).bufferedWriter().use { writer ->
+                        writer.write(detail)
+                        writer.newLine()
+                        e.printStackTrace(writer)
+                    }
+                } catch (_: Exception) { }
                 prefs.edit().putBoolean("running", false).putBoolean("finished", false)
-                    .putString("status", e.message ?: "Laden fehlgeschlagen").apply()
+                    .putString("status", detail).apply()
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, makeNotification("Laden fehlgeschlagen"))
             } finally {
                 wakeLock?.let { if (it.isHeld) it.release() }
