@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -619,111 +620,45 @@ fun PlayerScreen() {
                                 if (audiobookTracks.isEmpty()) Text("Füge unter Bibliothek deinen Hörbuchordner hinzu.", color = Color.LightGray)
                             } else {
                                 Text("KÜNSTLER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
-                                val artistNames = cloudTracks.map { artistOf(it) }.distinct().sorted().take(8)
-                                artistNames.chunked(2).forEach { pair ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        pair.forEach { artist ->
-                                            Surface(Modifier.weight(1f).clickable { selectedArtist = artist; showArtistAlbums = false }, color = Color(0xFF1B241E), shape = RoundedCornerShape(18.dp)) {
-                                                Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                                    Surface(Modifier.size(42.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760), style = MaterialTheme.typography.titleLarge) } }
-                                                    Spacer(Modifier.width(10.dp)); Text(artist, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
-                                                }
-                                            }
-                                        }
-                                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                                    }
-                                }
-                                if (artistNames.isEmpty()) Text("Nach dem OneDrive-Import erscheinen deine Künstler hier.", color = Color.LightGray)
-                                Text("ZULETZT GEHÖRT", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
-                                Surface(Modifier.fillMaxWidth().clickable { homeTab = 2 }, color = Color(0xFF1B241E), shape = RoundedCornerShape(18.dp)) {
-                                    Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        Icon(Icons.Default.History, null, tint = Color(0xFF1ED760), modifier = Modifier.size(26.dp)); Spacer(Modifier.width(12.dp))
-                                        Column { Text(current, color = Color.White, maxLines = 1); Text("Zuletzt abgespielt", color = Color.LightGray, style = MaterialTheme.typography.bodySmall) }
-                                    }
-                                }
-                                Text("PLAYLISTS", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
-                                if (playlists.isEmpty()) {
-                                    Surface(Modifier.fillMaxWidth().clickable { homeTab = 2 }, color = Color(0xFF1B241E), shape = RoundedCornerShape(18.dp)) {
-                                        Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.QueueMusic, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text("Deine Playlists erscheinen hier", color = Color.LightGray) }
-                                    }
-                                } else playlists.entries.take(4).forEach { (name, ids) ->
-                                    Surface(Modifier.fillMaxWidth().clickable { activePlaylist = name; homeTab = 2 }, color = Color(0xFF1B241E), shape = RoundedCornerShape(18.dp)) {
-                                        Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.QueueMusic, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(name, color = Color.White, modifier = Modifier.weight(1f)); Text("${ids.size} Titel", color = Color.LightGray) }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    1 -> {
-                        Column(Modifier.weight(1f).fillMaxWidth()) {
-                            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(18.dp), placeholder = { Text(if (audiobookMode) "Hörbuch suchen" else "Titel, Künstler oder Album suchen") }, leadingIcon = { Icon(Icons.Default.Search, null) })
-                            Spacer(Modifier.height(12.dp))
-                            LazyColumn(Modifier.weight(1f)) {
-                                if (audiobookMode) {
-                                    val filtered = audiobookTracks.filter { searchQuery.isBlank() || it.name.contains(searchQuery, true) }
-                                    itemsIndexed(filtered) { _, track ->
-                                        Row(Modifier.fillMaxWidth().clickable { val group = filtered.filter { it.name.substringBeforeLast(" · ") == track.name.substringBeforeLast(" · ") }; val pos = group.indexOf(track); audiobookController?.let { p -> val media = group.map { item -> MediaItem.Builder().setUri(Uri.parse(item.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).build()).build() }; p.setMediaItems(media, pos.coerceAtLeast(0), 0); p.prepare(); p.play() } }.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(track.name.substringAfterLast(" · "), color = Color.White) }
-                                    }
-                                } else {
-                                    val filtered = cloudTracks.filter { searchQuery.isBlank() || it.name.contains(searchQuery, true) }
-                                    itemsIndexed(filtered) { _, track ->
-                                        Row(Modifier.fillMaxWidth().clickable { playCloud(cloudTracks.indexOf(track)) }.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                            Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Column { Text(track.name.substringAfterLast(" · "), color = Color.White); Text(artistOf(track) + " · " + albumOf(track), color = Color.LightGray, style = MaterialTheme.typography.bodySmall) }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    else -> {
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (busy || audiobookBusy) {
-                                val scanPrefs = ctx.getSharedPreferences(if (audiobookMode) "cm_audiobook_scan" else "cm_scan", 0)
-                                val count = scanPrefs.getInt("count", 0)
-                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2922)), shape = RoundedCornerShape(18.dp)) {
-                                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                                        Text("OneDrive-Scan läuft …", color = Color.White)
-                                        Spacer(Modifier.height(8.dp))
-                                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFF1ED760))
-                                        Text("$count Titel gefunden", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                }
-                            }
-                            if (!audiobookMode) {
-                                Text("KÜNSTLER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
                                 val artists = cloudTracks.map { artistOf(it) }.distinct().sortedBy { it.lowercase() }
                                 if (artists.isEmpty()) Text("Noch keine Künstler – verbinde OneDrive über das Menü.", color = Color.LightGray)
-                                artists.forEach { artist ->
-                                    Surface(Modifier.fillMaxWidth().clickable { selectedArtist = artist; showArtistAlbums = false }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
-                                        Row(Modifier.padding(13.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                            Surface(Modifier.size(38.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760)) } }
-                                            Spacer(Modifier.width(12.dp)); Text(artist, color = Color.White, modifier = Modifier.weight(1f)); Text("›", color = Color.LightGray)
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    artists.forEach { artist ->
+                                        Surface(Modifier.width(158.dp).height(78.dp).clickable { selectedArtist = artist; showArtistAlbums = false }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
+                                            Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                Surface(Modifier.size(38.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760)) } }
+                                                Spacer(Modifier.width(9.dp)); Text(artist, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                                            }
                                         }
                                     }
                                 }
                                 Text("ALBEN", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
                                 val albums = cloudTracks.map { albumOf(it) }.distinct().filter { it.isNotBlank() }.sortedBy { it.lowercase() }
                                 if (albums.isEmpty()) Text("Noch keine Alben vorhanden.", color = Color.LightGray)
-                                albums.forEach { album ->
-                                    Surface(Modifier.fillMaxWidth().clickable {
-                                        val tracks = cloudTracks.filter { albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
-                                        controller?.let { player ->
-                                            val media = tracks.map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artistOf(track)).setAlbumTitle(album).build()).build() }
-                                            player.setMediaItems(media); player.prepare(); player.play(); current = album; homeTab = 0
-                                        }
-                                    }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
-                                        Row(Modifier.padding(13.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                            Icon(Icons.Default.Album, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(album, color = Color.White, modifier = Modifier.weight(1f)); Text("›", color = Color.LightGray)
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    albums.forEach { album ->
+                                        Surface(Modifier.width(158.dp).height(78.dp).clickable {
+                                            val tracks = cloudTracks.filter { albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
+                                            controller?.let { player ->
+                                                val media = tracks.map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artistOf(track)).setAlbumTitle(album).build()).build() }
+                                                player.setMediaItems(media); player.prepare(); player.play(); current = album; homeTab = 0
+                                            }
+                                        }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
+                                            Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                Icon(Icons.Default.Album, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(9.dp)); Text(album, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                                            }
                                         }
                                     }
                                 }
                                 Text("PLAYLISTS", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
                                 val orderedPlaylists = playlists.entries.sortedBy { it.key.lowercase() }
                                 if (orderedPlaylists.isEmpty()) Text("Noch keine Playlists erstellt.", color = Color.LightGray)
-                                orderedPlaylists.forEach { (name, ids) ->
-                                    Surface(Modifier.fillMaxWidth().clickable { activePlaylist = name }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
-                                        Row(Modifier.padding(13.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                            Icon(Icons.Default.QueueMusic, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(name, color = Color.White, modifier = Modifier.weight(1f)); Text("${ids.size} Titel", color = Color.LightGray)
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    orderedPlaylists.forEach { (name, ids) ->
+                                        Surface(Modifier.width(158.dp).height(78.dp).clickable { activePlaylist = name }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
+                                            Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                Icon(Icons.Default.QueueMusic, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(9.dp)); Column { Text(name, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall); Text("${ids.size} Titel", color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
+                                            }
                                         }
                                     }
                                 }
