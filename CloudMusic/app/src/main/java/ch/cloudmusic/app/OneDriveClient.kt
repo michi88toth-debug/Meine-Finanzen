@@ -91,21 +91,31 @@ class OneDriveClient(private val context: Context) {
         } finally { server.close() }
     }
 
-    suspend fun loadTracks(): List<CloudTrack> = withContext(Dispatchers.IO) {
-        var access = prefs.getString("access_token", null) ?: throw IllegalStateException("Bitte zuerst OneDrive verbinden.")
-        val expiry = prefs.getLong("expires_at", 0L)
-        if (System.currentTimeMillis() > expiry - 60_000) {
-            val refresh = prefs.getString("refresh_token", null) ?: throw IllegalStateException("Bitte OneDrive erneut verbinden.")
-            val token = postForm(TOKEN_URL, mapOf(
-                "client_id" to CLIENT_ID, "client_secret" to CLIENT_SECRET,
-                "grant_type" to "refresh_token", "refresh_token" to refresh, "redirect_uri" to REDIRECT, "scope" to SCOPES
-            ))
-            saveToken(token)
-            access = token.getString("access_token")
+    data class CloudFolder(val id: String, val name: String)
+
+    suspend fun listFolders(folderId: String? = null): List<CloudFolder> = withContext(Dispatchers.IO) {
+        val access = validAccessToken()
+        val url = if (folderId == null) "https://graph.microsoft.com/v1.0/me/drive/root/children?%24top=200"
+                  else "https://graph.microsoft.com/v1.0/me/drive/items/$folderId/children?%24top=200"
+        val result = mutableListOf<CloudFolder>()
+        var next: String? = url
+        while (next != null) {
+            val page = graphGet(next, access)
+            val values = page.optJSONArray("value")
+            if (values != null) for (i in 0 until values.length()) {
+                val item = values.getJSONObject(i)
+                if (item.has("folder")) result.add(CloudFolder(item.optString("id"), item.optString("name")))
+            }
+            next = page.optString("@odata.nextLink").takeIf { it.isNotBlank() && it != "null" }
         }
+        result.sortedBy { it.name.lowercase() }
+    }
+
+    suspend fun loadTracks(folderId: String, folderName: String): List<CloudTrack> = withContext(Dispatchers.IO) {
+        val access = validAccessToken()
         val tracks = mutableListOf<CloudTrack>()
         val pending = ArrayDeque<Pair<String, String>>()
-        pending.add("https://graph.microsoft.com/v1.0/me/drive/root/children?%24top=200" to "")
+        pending.add("https://graph.microsoft.com/v1.0/me/drive/items/$folderId/children?%24top=200" to folderName)
         val seen = mutableSetOf<String>()
         while (pending.isNotEmpty()) {
             val (firstUrl, folderPath) = pending.removeFirst()
@@ -119,20 +129,30 @@ class OneDriveClient(private val context: Context) {
                     val name = item.optString("name")
                     if (id.isBlank() || !seen.add(id)) continue
                     if (item.has("folder")) {
-                        pending.add("https://graph.microsoft.com/v1.0/me/drive/items/$id/children?%24top=200" to (if (folderPath.isBlank()) name else "$folderPath/$name"))
+                        pending.add("https://graph.microsoft.com/v1.0/me/drive/items/$id/children?%24top=200" to "$folderPath/$name")
                     } else if (name.substringAfterLast('.', "").lowercase() in setOf("mp3","m4a","flac","ogg","wav","aac","opus","wma")) {
-                        var stream = item.optString("@microsoft.graph.downloadUrl")
-                        if (stream.isBlank()) {
-                            val detail = graphGet("https://graph.microsoft.com/v1.0/me/drive/items/$id?%24select=id,name,%40microsoft.graph.downloadUrl", access)
-                            stream = detail.optString("@microsoft.graph.downloadUrl")
-                        }
-                        if (stream.isNotBlank()) tracks.add(CloudTrack(id, if (folderPath.isBlank()) name else "$folderPath · $name", stream))
+                        val stream = item.optString("@microsoft.graph.downloadUrl")
+                        if (stream.isNotBlank()) tracks.add(CloudTrack(id, "$folderPath · $name", stream))
                     }
                 }
                 next = page.optString("@odata.nextLink").takeIf { it.isNotBlank() && it != "null" }
             }
         }
         tracks.sortedBy { it.name.lowercase() }
+    }
+
+    private suspend fun validAccessToken(): String {
+        var access = prefs.getString("access_token", null) ?: throw IllegalStateException("Bitte zuerst OneDrive verbinden.")
+        if (System.currentTimeMillis() > prefs.getLong("expires_at", 0L) - 60_000) {
+            val refresh = prefs.getString("refresh_token", null) ?: throw IllegalStateException("Bitte OneDrive erneut verbinden.")
+            val token = postForm(TOKEN_URL, mapOf(
+                "client_id" to CLIENT_ID, "client_secret" to CLIENT_SECRET,
+                "grant_type" to "refresh_token", "refresh_token" to refresh, "redirect_uri" to REDIRECT, "scope" to SCOPES
+            ))
+            saveToken(token)
+            access = token.getString("access_token")
+        }
+        access
     }
 
     private fun saveToken(token: JSONObject) {
