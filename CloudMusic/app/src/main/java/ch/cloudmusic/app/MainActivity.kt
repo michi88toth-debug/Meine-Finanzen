@@ -609,7 +609,7 @@ fun PlayerScreen() {
     }
     if (showSleepTimer) {
         val prefsName = if (audiobookMode) "cm_audiobooks" else "cm_sleep"
-        val remaining = (ctx.getSharedPreferences(prefsName, 0).getLong("sleep_deadline", 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
+        val remaining = sleepRemainingMs
         val active = remaining > 0L
         AlertDialog(
             onDismissRequest = { showSleepTimer = false },
