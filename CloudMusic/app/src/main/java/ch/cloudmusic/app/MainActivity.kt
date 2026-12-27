@@ -42,6 +42,10 @@ import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.*
@@ -130,6 +134,10 @@ fun PlayerScreen() {
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
     var activePlaylist by remember { mutableStateOf<String?>(null) }
+    var showRenamePlaylist by remember { mutableStateOf(false) }
+    var renamePlaylistName by remember { mutableStateOf("") }
+    var playlistEditMode by remember { mutableStateOf(false) }
+    var draftPlaylistIds by remember { mutableStateOf(listOf<String>()) }
     var showResetConfirm by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
@@ -440,17 +448,37 @@ fun PlayerScreen() {
     }
     if (showCreatePlaylist) {
         AlertDialog(onDismissRequest = { showCreatePlaylist = false }, title = { Text("Neue Playlist") }, text = {
-            Column { Text("${selectedTrackIds.size} Titel ausgewählt"); OutlinedTextField(value = playlistName, onValueChange = { playlistName = it }, label = { Text("Playlistname") }, singleLine = true) }
+            OutlinedTextField(value = playlistName, onValueChange = { playlistName = it }, label = { Text("Playlistname") }, singleLine = true)
         }, confirmButton = { TextButton(enabled = playlistName.isNotBlank(), onClick = {
             val name = playlistName.trim()
-            if (name.isNotEmpty()) {
-                playlists = playlists + (name to selectedTrackIds.toList())
+            if (name.isNotEmpty() && !playlists.containsKey(name)) {
+                playlists = playlists + (name to emptyList())
                 val arr = JSONArray()
                 playlists.forEach { (title, ids) -> val idArray = JSONArray(); ids.forEach { idArray.put(it) }; arr.put(org.json.JSONObject().put("name", title).put("ids", idArray)) }
                 ctx.getSharedPreferences("cm_playlists", 0).edit().putString("items", arr.toString()).apply()
                 selectedTrackIds = emptySet(); showCreatePlaylist = false; status = "Playlist «$name» erstellt."
             }
         }) { Text("Erstellen") } }, dismissButton = { TextButton(onClick = { showCreatePlaylist = false }) { Text("Abbrechen") } })
+    }
+    if (showRenamePlaylist && activePlaylist != null) {
+        AlertDialog(onDismissRequest = { showRenamePlaylist = false }, title = { Text("Playlist umbenennen") }, text = {
+            OutlinedTextField(value = renamePlaylistName, onValueChange = { renamePlaylistName = it }, label = { Text("Neuer Name") }, singleLine = true)
+        }, confirmButton = { TextButton(enabled = renamePlaylistName.isNotBlank(), onClick = {
+            val oldName = activePlaylist!!
+            val newName = renamePlaylistName.trim()
+            if (newName.isNotBlank() && (newName == oldName || !playlists.containsKey(newName))) {
+                val updated = playlists.toMutableMap()
+                val ids = updated.remove(oldName).orEmpty()
+                updated[newName] = ids
+                playlists = updated
+                val arr = JSONArray()
+                playlists.forEach { (title, trackIds) -> val idArray = JSONArray(); trackIds.forEach { idArray.put(it) }; arr.put(org.json.JSONObject().put("name", title).put("ids", idArray)) }
+                ctx.getSharedPreferences("cm_playlists", 0).edit().putString("items", arr.toString()).apply()
+                activePlaylist = newName
+                showRenamePlaylist = false
+                status = "Playlist umbenannt."
+            }
+        }) { Text("Speichern") } }, dismissButton = { TextButton(onClick = { showRenamePlaylist = false }) { Text("Abbrechen") } })
     }
     if (showResetConfirm) {
         AlertDialog(
@@ -770,7 +798,6 @@ fun PlayerScreen() {
                                 Text("Deine Hörbücher findest du in der Bibliothek.", color = Color.LightGray)
                                 if (audiobookBusy) {
                                     val p = ctx.getSharedPreferences("cm_audiobook_scan", 0)
-                                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFF1ED760))
                                     Text(p.getInt("count", 0).toString() + " Hörbuchtitel gefunden", color = Color.LightGray)
                                 }
                             }
