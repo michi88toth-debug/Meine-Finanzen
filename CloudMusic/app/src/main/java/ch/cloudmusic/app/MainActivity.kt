@@ -456,6 +456,7 @@ fun PlayerScreen() {
                 Button(
                     enabled = !busy,
                     onClick = {
+                        folderTargetAudiobook = false
                         scope.launch {
                             busy = true
                             try {
