@@ -50,6 +50,7 @@ class OneDriveClient(private val context: Context) {
             .build()
         OkHttpClient.Builder()
             .dns(dohDns)
+            .retryOnConnectionFailure(false)
             .connectTimeout(45, TimeUnit.SECONDS)
             .readTimeout(90, TimeUnit.SECONDS)
             .build()
@@ -84,7 +85,7 @@ class OneDriveClient(private val context: Context) {
             val token = postForm(TOKEN_URL, mapOf(
                 "client_id" to CLIENT_ID, "client_secret" to CLIENT_SECRET,
                 "grant_type" to "authorization_code", "code" to code,
-                "redirect_uri" to REDIRECT, "scope" to SCOPES
+                "redirect_uri" to REDIRECT
             ))
             saveToken(token)
             token.getString("access_token")
