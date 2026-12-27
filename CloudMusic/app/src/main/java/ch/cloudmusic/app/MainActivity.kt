@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -543,7 +545,7 @@ fun PlayerScreen() {
             bottomBar = {
                 Column {
                     val miniTitle = if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch" else current
-                    Surface(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).clickable { showExpandedPlayer = true }, color = Color(0xFF173F37), shape = RoundedCornerShape(18.dp)) {
+                    Surface(Modifier.fillMaxWidth().clickable { showExpandedPlayer = true }, color = Color(0xFF173F37), shape = RoundedCornerShape(18.dp)) {
                         Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Surface(Modifier.size(46.dp), shape = RoundedCornerShape(10.dp), color = Color(0xFF285A4E)) {
                                 Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = Color.White) }
@@ -551,7 +553,6 @@ fun PlayerScreen() {
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(miniTitle, color = Color.White, maxLines = 1, style = MaterialTheme.typography.titleSmall)
-                                Text(if (audiobookMode) "Hörbuchplayer" else "CloudMusic", color = Color(0xFFB9D4CC), maxLines = 1, style = MaterialTheme.typography.bodySmall)
                             }
                             IconButton(onClick = { if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else it.play() } else controller?.let { if (it.isPlaying) it.pause() else it.play() } }) {
                                 Icon(if ((if (audiobookMode) audiobookController?.isPlaying else isPlaying) == true) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color(0xFF1ED760))
@@ -573,7 +574,7 @@ fun PlayerScreen() {
                         Text(if (audiobookMode) "Deine Hörbücher. Deine Cloud." else "Deine Musik. Deine Cloud.", color = Color.LightGray)
                     }
                     Box {
-                        TextButton(onClick = { menuExpanded = true }) { Text("Menü", color = Color.White) }
+                        IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Default.Menu, contentDescription = "Menü", tint = Color.White) }
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                             DropdownMenuItem(text = { Text("Mit OneDrive verbinden") }, onClick = { menuExpanded = false; openOneDriveFolderPicker() })
                             DropdownMenuItem(text = { Text("Datenbank aktualisieren") }, onClick = { menuExpanded = false; rescanSavedLibrary(audiobookMode) })
@@ -700,7 +701,6 @@ fun PlayerScreen() {
                                     }
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    TextButton(onClick = { selectedTrackIds = cloudTracks.map { it.id }.toSet(); homeTab = 1 }) { Text("Alle Titel markieren", color = Color(0xFF1ED760)) }
                                     TextButton(enabled = selectedTrackIds.isNotEmpty(), onClick = { playlistName = ""; showCreatePlaylist = true }) { Text("Playlist erstellen", color = Color(0xFF1ED760)) }
                                 }
                             } else {
@@ -725,8 +725,8 @@ fun PlayerScreen() {
             Surface(Modifier.fillMaxSize(), color = Color(0xFF101411)) {
                 Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text("PLAYER", color = Color(0xFF1ED760), style = MaterialTheme.typography.labelLarge)
-                        TextButton(onClick = { showExpandedPlayer = false }) { Text("Schliessen", color = Color.White) }
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = { showExpandedPlayer = false }) { Icon(Icons.Default.Close, contentDescription = "Schliessen", tint = Color.White) }
                     }
                     Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                         Surface(Modifier.fillMaxWidth().aspectRatio(1f).padding(18.dp), shape = RoundedCornerShape(28.dp), color = Color(0xFF1B3028)) {
@@ -734,7 +734,6 @@ fun PlayerScreen() {
                         }
                         Spacer(Modifier.height(22.dp))
                         Text(if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch" else current, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
-                        Text(if (audiobookMode) "Hörbuchplayer" else "Musikplayer", color = Color.LightGray)
                         Spacer(Modifier.height(26.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             IconButton(onClick = { val p = if (audiobookMode) audiobookController else controller; p?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled; shuffleEnabled = it.shuffleModeEnabled } }) { Icon(Icons.Default.Shuffle, null, tint = if (shuffleEnabled) Color(0xFF1ED760) else Color.LightGray) }
