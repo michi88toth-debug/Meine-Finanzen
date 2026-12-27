@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -92,6 +93,7 @@ fun PlayerScreen() {
     var continueArtist by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getBoolean("continue_artist", false)) }
     var audiobookMode by remember { mutableStateOf(false) }
     var homeTab by remember { mutableIntStateOf(0) }
+    var showExpandedPlayer by remember { mutableStateOf(false) }
     var audiobookTracks by remember { mutableStateOf(listOf<CloudTrack>()) }
     var audiobookBusy by remember { mutableStateOf(false) }
     var folderTargetAudiobook by remember { mutableStateOf(false) }
@@ -259,6 +261,27 @@ fun PlayerScreen() {
 
     LaunchedEffect(controller) {
         while (true) { controller?.let { isPlaying = it.isPlaying; shuffleEnabled = it.shuffleModeEnabled; repeatMode = it.repeatMode }; delay(500) }
+    }
+
+    fun openOneDriveFolderPicker() {
+        folderTargetAudiobook = audiobookMode
+        scope.launch {
+            if (busy || audiobookBusy) return@launch
+            try {
+                if (!ctx.getSharedPreferences("cm_onedrive", 0).contains("refresh_token")) {
+                    status = "Microsoft-Anmeldung wird geöffnet …"
+                    oneDrive.signIn()
+                }
+                status = "OneDrive-Ordner werden geladen …"
+                folderStack = listOf(null to "OneDrive")
+                folders = oneDrive.listFolders()
+                folderDialog = true
+                status = "Bitte den Ordner für " + (if (audiobookMode) "Hörbücher" else "Musik") + " auswählen."
+            } catch (e: Exception) {
+                status = "OneDrive-Verbindung fehlgeschlagen: " + (e.message ?: e.javaClass.simpleName)
+                scanNotice = status
+            }
+        }
     }
 
     fun rescanSavedLibrary(isAudiobook: Boolean) {
