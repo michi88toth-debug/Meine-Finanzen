@@ -560,7 +560,6 @@ fun PlayerScreen() {
             containerColor = Color(0xFF101411),
             bottomBar = {
                 Column {
-                    if (homeTab != 0) {
                     val miniTitle = if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch" else current
                     Surface(Modifier.fillMaxWidth().clickable { showExpandedPlayer = true }, color = Color(0xFF173F37), shape = RoundedCornerShape(18.dp)) {
                         Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -575,7 +574,6 @@ fun PlayerScreen() {
                                 Icon(if ((if (audiobookMode) audiobookController?.isPlaying else isPlaying) == true) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color(0xFF1ED760))
                             }
                         }
-                    }
                     }
                     NavigationBar(containerColor = Color(0xFF171F1A), contentColor = Color.White) {
                         NavigationBarItem(selected = homeTab == 0, onClick = { homeTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Start") })
@@ -746,7 +744,7 @@ fun PlayerScreen() {
     if (showExpandedPlayer) {
         Dialog(onDismissRequest = { showExpandedPlayer = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.fillMaxSize(), color = Color(0xFF101411)) {
-                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = { showExpandedPlayer = false }) { Icon(Icons.Default.Close, contentDescription = "Schliessen", tint = Color.White) }
