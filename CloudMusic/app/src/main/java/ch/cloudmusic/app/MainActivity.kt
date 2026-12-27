@@ -764,7 +764,7 @@ fun PlayerScreen() {
                             Column(Modifier.weight(1f)) {
                                 Text(miniTitle, color = Color.White, maxLines = 1, style = MaterialTheme.typography.titleSmall)
                             }
-                            IconButton(onClick = { if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else { stopOtherPlayer(audiobookMode); it.play() } } else controller?.let { if (it.isPlaying) it.pause() else it.play() } }) {
+                            IconButton(onClick = { if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else { stopOtherPlayer(audiobookMode); it.play() } } else controller?.let { if (it.isPlaying) it.pause() else { stopOtherPlayer(false); it.play() } } }) {
                                 Icon(if ((if (audiobookMode) audiobookController?.isPlaying else isPlaying) == true) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color(0xFF1ED760))
                             }
                         }
@@ -1157,8 +1157,8 @@ fun PlayerScreen() {
                             }
                             Box(Modifier.weight(1.2f), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                 FilledIconButton(onClick = {
-                                    if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else it.play() }
-                                    else controller?.let { if (it.isPlaying) it.pause() else it.play() }
+                                    if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else { stopOtherPlayer(true); it.play() } }
+                                    else controller?.let { if (it.isPlaying) it.pause() else { stopOtherPlayer(false); it.play() } }
                                 }, modifier = Modifier.size(72.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) {
                                     val playing = if (audiobookMode) audiobookController?.isPlaying == true else isPlaying
                                     Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = if (playing) "Pause" else "Play", tint = Color(0xFF07140B), modifier = Modifier.size(38.dp))
