@@ -131,17 +131,42 @@ class OneDriveClient(private val context: Context) {
 
     private fun postForm(url: String, fields: Map<String, String>): JSONObject {
         val conn = URL(url).openConnection() as HttpURLConnection
-        conn.requestMethod = "POST"; conn.doOutput = true
-        conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-        conn.connectTimeout = 30_000; conn.readTimeout = 60_000
-        val body = fields.entries.joinToString("&") { enc(it.key) + "=" + enc(it.value) }
-        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-        val code = conn.responseCode
-        val text = (if (code in 200..299) conn.inputStream else conn.errorStream).bufferedReader().use { it.readText() }
-        conn.disconnect()
-        val json = JSONObject(text)
-        if (code !in 200..299) throw IllegalStateException("Microsoft-Anmeldung $code: ${json.optString("error_description", text).take(300)}")
-        return json
+        try {
+            val body = fields.entries.joinToString("&") { enc(it.key) + "=" + enc(it.value) }
+                .toByteArray(Charsets.UTF_8)
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.doInput = true
+            conn.useCaches = false
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 45_000
+            conn.readTimeout = 90_000
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+            conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("User-Agent", "CloudMusic-Android/0.2")
+            conn.setRequestProperty("Connection", "close")
+            conn.setFixedLengthStreamingMode(body.size)
+            conn.outputStream.use { it.write(body); it.flush() }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                ?: throw IllegalStateException("Microsoft hat die Verbindung ohne HTTP-Antwort beendet (HTTP $code).")
+            val text = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val json = try { JSONObject(text) } catch (_: Exception) {
+                throw IllegalStateException("Microsoft hat eine ungültige Antwort gesendet (HTTP $code): ${text.take(250)}")
+            }
+            if (code !in 200..299) {
+                throw IllegalStateException("Microsoft-Anmeldung $code: ${json.optString("error_description", text).take(300)}")
+            }
+            return json
+        } catch (e: Exception) {
+            if (e is IllegalStateException && (e.message ?: "").startsWith("Microsoft")) throw e
+            throw IllegalStateException(
+                "Verbindung zum Microsoft-Tokenserver fehlgeschlagen: ${e.javaClass.simpleName}: ${e.message ?: "keine Details"}",
+                e
+            )
+        } finally {
+            conn.disconnect()
+        }
     }
 
     private fun enc(value: String) = URLEncoder.encode(value, "UTF-8")
