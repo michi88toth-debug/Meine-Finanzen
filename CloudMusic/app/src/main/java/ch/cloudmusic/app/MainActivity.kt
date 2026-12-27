@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Album
@@ -46,6 +48,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.documentfile.provider.DocumentFile
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -289,8 +292,16 @@ fun PlayerScreen() {
         }
     }
 
-    LaunchedEffect(controller) {
-        while (true) { controller?.let { isPlaying = it.isPlaying; shuffleEnabled = it.shuffleModeEnabled; repeatMode = it.repeatMode }; delay(500) }
+    LaunchedEffect(controller, audiobookController, audiobookMode) {
+        while (true) {
+            val active = if (audiobookMode) audiobookController else controller
+            active?.let {
+                isPlaying = it.isPlaying
+                shuffleEnabled = it.shuffleModeEnabled
+                repeatMode = it.repeatMode
+            }
+            delay(300)
+        }
     }
 
     fun openOneDriveFolderPicker() {
@@ -777,37 +788,75 @@ fun PlayerScreen() {
     }
     if (showExpandedPlayer) {
         Dialog(onDismissRequest = { showExpandedPlayer = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.fillMaxSize(), color = Color(0xFF101411)) {
-                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Spacer(Modifier.weight(1f))
+            Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = Color(0xFF101411)) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         IconButton(onClick = { showExpandedPlayer = false }) { Icon(Icons.Default.Close, contentDescription = "Schliessen", tint = Color.White) }
                     }
-                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.weight(1f, fill = true), verticalArrangement = Arrangement.Center) {
                         Surface(Modifier.fillMaxWidth().aspectRatio(1f).padding(18.dp), shape = RoundedCornerShape(28.dp), color = Color(0xFF1B3028)) {
                             Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = Color(0xFF1ED760), modifier = Modifier.size(110.dp)) }
                         }
-                        Spacer(Modifier.height(22.dp))
+                        Spacer(Modifier.height(18.dp))
                         Text(if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch" else current, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
-                        Spacer(Modifier.height(26.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            IconButton(onClick = { val p = if (audiobookMode) audiobookController else controller; p?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled; shuffleEnabled = it.shuffleModeEnabled } }) { Icon(Icons.Default.Shuffle, null, tint = if (shuffleEnabled) Color(0xFF1ED760) else Color.LightGray) }
-                            IconButton(onClick = { if (audiobookMode) audiobookController?.seekToPrevious() else controller?.seekToPrevious() }) { Icon(Icons.Default.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(34.dp)) }
-                            FilledIconButton(onClick = { if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else it.play() } else controller?.let { if (it.isPlaying) it.pause() else it.play() } }, modifier = Modifier.size(72.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) {
-                                Icon(if ((if (audiobookMode) audiobookController?.isPlaying else isPlaying) == true) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color(0xFF07140B), modifier = Modifier.size(38.dp))
-                            }
-                            IconButton(onClick = { if (audiobookMode) audiobookController?.seekToNext() else controller?.seekToNext() }) { Icon(Icons.Default.SkipNext, null, tint = Color.White, modifier = Modifier.size(34.dp)) }
-                            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                IconButton(onClick = { showRepeatOptions = true }) {
-                                    Icon(Icons.Default.Repeat, contentDescription = "Wiederholung einstellen", tint = if (repeatMode != 0) Color(0xFF1ED760) else Color.LightGray)
+                        Spacer(Modifier.height(20.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                IconButton(onClick = { val p = if (audiobookMode) audiobookController else controller; p?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled; shuffleEnabled = it.shuffleModeEnabled } }) {
+                                    Icon(Icons.Default.Shuffle, null, tint = if (shuffleEnabled) Color(0xFF1ED760) else Color.LightGray)
                                 }
-                                IconButton(onClick = { showSleepTimer = true }) {
-                                    Icon(Icons.Default.AccessTime, contentDescription = "Sleeptimer", tint = Color.White)
+                            }
+                            Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                IconButton(onClick = { if (audiobookMode) audiobookController?.seekToPrevious() else controller?.seekToPrevious() }) {
+                                    Icon(Icons.Default.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(34.dp))
+                                }
+                            }
+                            Box(Modifier.weight(1.2f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                FilledIconButton(onClick = {
+                                    if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else it.play() }
+                                    else controller?.let { if (it.isPlaying) it.pause() else it.play() }
+                                }, modifier = Modifier.size(72.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) {
+                                    val playing = if (audiobookMode) audiobookController?.isPlaying == true else isPlaying
+                                    Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = if (playing) "Pause" else "Play", tint = Color(0xFF07140B), modifier = Modifier.size(38.dp))
+                                }
+                            }
+                            Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                IconButton(onClick = { if (audiobookMode) audiobookController?.seekToNext() else controller?.seekToNext() }) {
+                                    Icon(Icons.Default.SkipNext, null, tint = Color.White, modifier = Modifier.size(34.dp))
+                                }
+                            }
+                            Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                Box {
+                                    IconButton(onClick = { showRepeatOptions = true }) {
+                                        Icon(Icons.Default.Repeat, contentDescription = "Wiederholung einstellen", tint = if (repeatMode != 0) Color(0xFF1ED760) else Color.LightGray)
+                                    }
+                                    if (repeatMode != 0) {
+                                        Text(if (repeatMode == 1) "1" else "All", color = Color(0xFF1ED760), fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 3.dp, bottom = 3.dp))
+                                    }
                                 }
                             }
                         }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Spacer(Modifier.weight(1f))
+                            Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                IconButton(onClick = { (if (audiobookMode) audiobookController else controller)?.seekBack() }) {
+                                    Icon(Icons.Default.FastRewind, contentDescription = "15 Sekunden zurück", tint = Color.White, modifier = Modifier.size(27.dp))
+                                }
+                            }
+                            Box(Modifier.weight(1.2f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                IconButton(onClick = { showSleepTimer = true }) {
+                                    Icon(Icons.Default.AccessTime, contentDescription = "Sleeptimer", tint = Color.White, modifier = Modifier.size(25.dp))
+                                }
+                            }
+                            Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                IconButton(onClick = { (if (audiobookMode) audiobookController else controller)?.seekForward() }) {
+                                    Icon(Icons.Default.FastForward, contentDescription = "15 Sekunden vor", tint = Color.White, modifier = Modifier.size(27.dp))
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(6.dp))
                 }
             }
         }
