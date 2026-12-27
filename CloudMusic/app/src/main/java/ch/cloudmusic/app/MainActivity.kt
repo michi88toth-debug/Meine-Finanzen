@@ -740,9 +740,9 @@ fun PlayerScreen() {
                         }
                     }
                     NavigationBar(containerColor = Color(0xFF171F1A), contentColor = Color.White) {
-                        NavigationBarItem(selected = homeTab == 0 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; searchQuery = ""; homeTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Start") })
+                        NavigationBarItem(selected = homeTab == 0 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; selectedAudiobookAlbum = null; selectedAudiobookVolume = null; searchQuery = ""; homeTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Start") })
                         NavigationBarItem(selected = homeTab == 1 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; homeTab = 1 }, icon = { Icon(Icons.Default.Search, null) }, label = { Text("Suchen") })
-                        NavigationBarItem(selected = homeTab == 2 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; searchQuery = ""; homeTab = 2 }, icon = { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Bibliothek") })
+                        NavigationBarItem(selected = homeTab == 2 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; selectedAudiobookAlbum = null; selectedAudiobookVolume = null; searchQuery = ""; homeTab = 2 }, icon = { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Bibliothek") })
                     }
                 }
             }
@@ -855,7 +855,20 @@ fun PlayerScreen() {
                                 Spacer(Modifier.height(8.dp))
 
                             } else {
-                                Text("Deine Hörbücher findest du in der Bibliothek.", color = Color.LightGray)
+                                Text("FORTSETZEN", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
+                                val resumable = audiobookRecent.sortedByDescending { it.updatedAt }.take(10)
+                                if (resumable.isEmpty()) Text("Hier erscheinen deine begonnenen Hörbücher.", color = Color.LightGray)
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    resumable.forEach { saved ->
+                                        Column(Modifier.width(100.dp).clickable { resumeAudiobook(saved.bookKey) }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                            Surface(Modifier.size(88.dp), shape = CircleShape, color = Color(0xFF294B36)) {
+                                                Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760), modifier = Modifier.size(38.dp)) }
+                                            }
+                                            Spacer(Modifier.height(6.dp))
+                                            Text(saved.bookKey.substringAfterLast("/"), color = Color.White, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
                                 if (audiobookBusy) {
                                     val p = ctx.getSharedPreferences("cm_audiobook_scan", 0)
                                     Text(p.getInt("count", 0).toString() + " Hörbuchtitel gefunden", color = Color.LightGray)
@@ -884,7 +897,7 @@ fun PlayerScreen() {
                                                 val group = filtered.filter { it.name.substringBeforeLast(" · ") == track.name.substringBeforeLast(" · ") }
                                                 val pos = group.indexOf(track)
                                                 audiobookController?.let { p ->
-                                                    val media = group.map { item -> MediaItem.Builder().setUri(Uri.parse(item.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).build()).build() }
+                                                    val media = group.map { item -> MediaItem.Builder().setMediaId(item.id).setUri(Uri.parse(item.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).build()).build() }
                                                     p.setMediaItems(media, pos.coerceAtLeast(0), 0); p.prepare(); p.play()
                                                 }
                                             }.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(track.name.substringAfterLast(" · "), color = Color.White) }
@@ -1043,13 +1056,33 @@ fun PlayerScreen() {
                                 }
                             } else {
                                 Text("HÖRBÜCHER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
-                                val books = audiobookTracks.map { it.name.substringBeforeLast(" · ") }.distinct().sortedBy { it.lowercase() }
-                                books.forEach { album ->
-                                    Surface(Modifier.fillMaxWidth().clickable { selectedAudiobookAlbum = album }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
-                                        Row(Modifier.padding(13.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(album.substringAfterLast("/"), color = Color.White) }
+                                if (selectedAudiobookAlbum == null) {
+                                    val books = audiobookTracks.map { audiobookBookKey(it) }.distinct().sortedBy { it.lowercase() }
+                                    books.forEach { book ->
+                                        Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { selectedAudiobookAlbum = book; selectedAudiobookVolume = null }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
+                                            Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(book.substringAfterLast("/"), color = Color.White) }
+                                        }
+                                    }
+                                    if (books.isEmpty()) Text("Noch keine Hörbücher – verbinde OneDrive über das Menü.", color = Color.LightGray)
+                                } else if (selectedAudiobookVolume == null) {
+                                    Text(selectedAudiobookAlbum!!.substringAfterLast("/"), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                    val volumes = audiobookTracks.filter { audiobookBookKey(it) == selectedAudiobookAlbum }.map { audiobookVolumeKey(it) }.distinct().sortedBy { it.lowercase() }
+                                    volumes.forEach { volume ->
+                                        Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { selectedAudiobookVolume = volume }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
+                                            Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Album, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(volume.substringAfterLast("/"), color = Color.White) }
+                                        }
+                                    }
+                                } else {
+                                    Text(selectedAudiobookVolume!!.substringAfterLast("/"), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                    val volumeTracks = audiobookTracks.filter { audiobookBookKey(it) == selectedAudiobookAlbum && audiobookVolumeKey(it) == selectedAudiobookVolume }.sortedBy { it.name.lowercase() }
+                                    LazyColumn(Modifier.weight(1f)) {
+                                        itemsIndexed(volumeTracks) { _, track ->
+                                            Row(Modifier.fillMaxWidth().clickable { playAudiobookVolume(selectedAudiobookAlbum!!, selectedAudiobookVolume!!, track.id) }.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(track.name.substringAfterLast(" · "), color = Color.White)
+                                            }
+                                        }
                                     }
                                 }
-                                if (books.isEmpty()) Text("Noch keine Hörbücher – verbinde OneDrive über das Menü.", color = Color.LightGray)
                             }
                             Text(status, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         }
