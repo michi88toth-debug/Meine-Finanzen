@@ -728,7 +728,6 @@ fun PlayerScreen() {
                     val albums = cloudTracks.filter { artistOf(it).equals(artist, true) }.map { albumOf(it) }.distinct().filter { it.isNotBlank() }.sortedBy { it.lowercase() }
                     Column(Modifier.weight(1f).fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            IconButton(onClick = { if (selectedArtistAlbum != null) selectedArtistAlbum = null else selectedArtist = null }) { Icon(Icons.Default.SkipPrevious, "Zurück", tint = Color.White) }
                             Text(if (selectedArtistAlbum == null) "Künstler" else "Album", color = Color.LightGray)
                             Spacer(Modifier.weight(1f))
                             if (selectedArtistAlbum == null) {
@@ -737,7 +736,7 @@ fun PlayerScreen() {
                                     ctx.getSharedPreferences("cm_settings", 0).edit().putStringSet("favorite_artists", favoriteArtists).apply()
                                 }) { Icon(if (favoriteArtists.any { it.equals(artist, true) }) Icons.Default.Star else Icons.Default.StarBorder, "Künstlerfavorit", tint = Color(0xFFFFD54F)) }
                             } else {
-                                val albumKey = "$" + "{artist}|||" + "$" + "{selectedArtistAlbum}"
+                                val albumKey = artist + "|||" + selectedArtistAlbum.orEmpty()
                                 IconButton(onClick = {
                                     favoriteAlbums = if (favoriteAlbums.contains(albumKey)) favoriteAlbums - albumKey else favoriteAlbums + albumKey
                                     ctx.getSharedPreferences("cm_settings", 0).edit().putStringSet("favorite_albums", favoriteAlbums).apply()
@@ -903,7 +902,6 @@ fun PlayerScreen() {
                                 val playlist = activePlaylist!!
                                 val ids = if (playlistEditMode) draftPlaylistIds else playlists[playlist].orEmpty()
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    IconButton(onClick = { activePlaylist = null; playlistEditMode = false }) { Icon(Icons.Default.SkipPrevious, "Zurück", tint = Color.White) }
                                     Text(playlist, color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                                     IconButton(onClick = { renamePlaylistName = playlist; showRenamePlaylist = true }) { Icon(Icons.Default.Edit, "Umbenennen", tint = Color.White) }
                                 }
@@ -1016,9 +1014,6 @@ fun PlayerScreen() {
         Dialog(onDismissRequest = { showExpandedPlayer = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), color = Color(0xFF101411)) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        IconButton(onClick = { showExpandedPlayer = false }) { Icon(Icons.Default.Close, contentDescription = "Schliessen", tint = Color.White) }
-                    }
                     Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.weight(1f, fill = true), verticalArrangement = Arrangement.Center) {
                         Surface(Modifier.size(118.dp).padding(6.dp), shape = RoundedCornerShape(24.dp), color = Color(0xFF1B3028)) {
                             Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = Color(0xFF1ED760), modifier = Modifier.size(110.dp)) }
