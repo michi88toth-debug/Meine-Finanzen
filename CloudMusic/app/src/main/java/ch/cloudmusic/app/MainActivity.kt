@@ -1100,24 +1100,19 @@ fun PlayerScreen() {
                             Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = Color(0xFF1ED760), modifier = Modifier.size(110.dp)) }
                         }
                         Spacer(Modifier.height(18.dp))
-                        Text(if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch" else current, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
-                        val queuePlayer = if (audiobookMode) audiobookController else controller
-                        val queueCount = queuePlayer?.currentTimeline?.windowCount ?: 0
-                        val queueIndices = if (!audiobookMode && singleTrackDisplay) listOf(queuePlayer?.currentMediaItemIndex ?: 0) else (0 until queueCount).toList()
-                        if (queueIndices.isNotEmpty()) {
-                            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 132.dp)) {
-                                itemsIndexed(queueIndices) { _, mediaIndex ->
-                                    val window = queuePlayer!!.currentTimeline.getWindow(mediaIndex, androidx.media3.common.Timeline.Window())
-                                    val title = window.mediaItem.mediaMetadata.title?.toString() ?: "Titel ${mediaIndex + 1}"
-                                    val selected = mediaIndex == queuePlayer.currentMediaItemIndex
-                                    Row(Modifier.fillMaxWidth().clickable { queuePlayer.seekTo(mediaIndex, 0L) }.background(if (selected) Color(0xFF203C2B) else Color.Transparent).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        Icon(Icons.Default.MusicNote, null, tint = if (selected) Color(0xFF1ED760) else Color.LightGray, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(title, color = if (selected) Color(0xFF1ED760) else Color.White, maxLines = 1, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                                    }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text(if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch" else current, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 2, modifier = Modifier.weight(1f))
+                            val playingTrackUri = controller?.currentMediaItem?.localConfiguration?.uri?.toString()
+                            val playingTrack = if (!audiobookMode) cloudTracks.firstOrNull { it.streamUrl == playingTrackUri } else null
+                            if (playingTrack != null) {
+                                IconButton(onClick = { selectedTrackForPlaylist = playingTrack }) {
+                                    Icon(Icons.Default.QueueMusic, contentDescription = "Titel zu Playlist hinzufügen", tint = Color(0xFF1ED760), modifier = Modifier.size(27.dp))
                                 }
                             }
                         }
+                        val queuePlayer = if (audiobookMode) audiobookController else controller
+                        val queueCount = queuePlayer?.currentTimeline?.windowCount ?: 0
+                        val queueIndices = if (!audiobookMode && singleTrackDisplay) listOf(queuePlayer?.currentMediaItemIndex ?: 0) else (0 until queueCount).toList()
                         Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -1199,6 +1194,32 @@ fun PlayerScreen() {
                                 }
                             }
                             Spacer(Modifier.weight(1f))
+                        }
+                        if (queueIndices.isNotEmpty()) {
+                            LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(top = 10.dp)) {
+                                itemsIndexed(queueIndices) { _, mediaIndex ->
+                                    val window = queuePlayer!!.currentTimeline.getWindow(mediaIndex, androidx.media3.common.Timeline.Window())
+                                    val metadata = window.mediaItem.mediaMetadata
+                                    val title = metadata.title?.toString() ?: "Titel ${mediaIndex + 1}"
+                                    val subtitle = listOfNotNull(metadata.artist?.toString(), metadata.albumTitle?.toString()).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+                                    val selected = mediaIndex == queuePlayer.currentMediaItemIndex
+                                    Row(
+                                        Modifier.fillMaxWidth()
+                                            .clickable { queuePlayer.seekTo(mediaIndex, 0L) }
+                                            .background(if (selected) Color(0xFF203C2B) else Color(0xFF171F1A), RoundedCornerShape(12.dp))
+                                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                    ) {
+                                        Icon(if (selected) Icons.Default.PlayArrow else if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = if (selected) Color(0xFF1ED760) else Color.LightGray, modifier = Modifier.size(20.dp))
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(title, color = if (selected) Color(0xFF1ED760) else Color.White, maxLines = 1, style = MaterialTheme.typography.bodyLarge)
+                                            if (subtitle.isNotBlank()) Text(subtitle, color = Color.LightGray, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(5.dp))
+                                }
+                            }
                         }
                     }
                     Spacer(Modifier.height(6.dp))
