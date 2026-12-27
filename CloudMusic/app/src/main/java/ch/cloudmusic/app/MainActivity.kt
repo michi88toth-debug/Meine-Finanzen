@@ -116,6 +116,7 @@ fun PlayerScreen() {
     var recentArtists by remember { mutableStateOf(runCatching { val a = JSONArray(ctx.getSharedPreferences("cm_settings", 0).getString("recent_artists", "[]")); (0 until a.length()).map { a.getString(it) } }.getOrDefault(emptyList())) }
     var homeTab by remember { mutableIntStateOf(0) }
     var showExpandedPlayer by remember { mutableStateOf(false) }
+    var singleTrackDisplay by remember { mutableStateOf(false) }
     var audiobookTracks by remember { mutableStateOf(listOf<CloudTrack>()) }
     var audiobookBusy by remember { mutableStateOf(false) }
     var folderTargetAudiobook by remember { mutableStateOf(false) }
@@ -388,12 +389,14 @@ fun PlayerScreen() {
         ctx.getSharedPreferences("cm_settings", 0).edit().putString("recent_artists", json.toString()).apply()
     }
     fun playArtistRandom(artist: String) {
+        singleTrackDisplay = false
         val matches = cloudTracks.filter { artistOf(it).equals(artist, true) }.shuffled()
         val player = controller ?: return
         val media = matches.map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(albumOf(track)).build()).build() }
         player.setMediaItems(media); player.prepare(); player.play(); recordRecentArtist(artist); current = "Zufallswiedergabe · " + artist; selectedArtist = null
     }
     fun playArtistAlbumTrack(artist: String, album: String, selectedTrack: CloudTrack) {
+        singleTrackDisplay = false
         val tracks = cloudTracks.filter { artistOf(it).equals(artist, true) && albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
         val start = tracks.indexOfFirst { it.id == selectedTrack.id }.coerceAtLeast(0)
         val player = controller ?: return
@@ -401,6 +404,7 @@ fun PlayerScreen() {
         player.setMediaItems(media, start, 0); player.prepare(); player.play(); recordRecentArtist(artist); current = selectedTrack.name.substringAfterLast(" · ")
     }
     fun playCloud(index: Int) {
+        singleTrackDisplay = true
         val player = controller ?: run { status = "Player startet noch."; return }
         val selectedTrack = cloudTracks[index]
         val artist = artistOf(selectedTrack)
@@ -997,13 +1001,14 @@ fun PlayerScreen() {
                         Text(if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch" else current, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
                         val queuePlayer = if (audiobookMode) audiobookController else controller
                         val queueCount = queuePlayer?.currentTimeline?.windowCount ?: 0
-                        if (queueCount > 0) {
+                        val queueIndices = if (!audiobookMode && singleTrackDisplay) listOf(queuePlayer?.currentMediaItemIndex ?: 0) else (0 until queueCount).toList()
+                        if (queueIndices.isNotEmpty()) {
                             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 132.dp)) {
-                                itemsIndexed((0 until queueCount).toList()) { index, _ ->
-                                    val window = queuePlayer!!.currentTimeline.getWindow(index, androidx.media3.common.Timeline.Window())
-                                    val title = window.mediaItem.mediaMetadata.title?.toString() ?: "Titel ${index + 1}"
-                                    val selected = index == queuePlayer.currentMediaItemIndex
-                                    Row(Modifier.fillMaxWidth().clickable { queuePlayer.seekTo(index, 0L) }.background(if (selected) Color(0xFF203C2B) else Color.Transparent).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                itemsIndexed(queueIndices) { _, mediaIndex ->
+                                    val window = queuePlayer!!.currentTimeline.getWindow(mediaIndex, androidx.media3.common.Timeline.Window())
+                                    val title = window.mediaItem.mediaMetadata.title?.toString() ?: "Titel ${mediaIndex + 1}"
+                                    val selected = mediaIndex == queuePlayer.currentMediaItemIndex
+                                    Row(Modifier.fillMaxWidth().clickable { queuePlayer.seekTo(mediaIndex, 0L) }.background(if (selected) Color(0xFF203C2B) else Color.Transparent).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                         Icon(Icons.Default.MusicNote, null, tint = if (selected) Color(0xFF1ED760) else Color.LightGray, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(10.dp))
                                         Text(title, color = if (selected) Color(0xFF1ED760) else Color.White, maxLines = 1, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
