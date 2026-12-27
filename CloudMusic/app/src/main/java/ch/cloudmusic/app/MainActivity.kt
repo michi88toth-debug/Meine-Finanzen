@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -63,6 +65,10 @@ fun PlayerScreen() {
     var isPlaying by remember { mutableStateOf(false) }
     var shuffleEnabled by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableIntStateOf(0) }
+    var selectedArtist by remember { mutableStateOf<String?>(null) }
+    var showArtistAlbums by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var continueArtist by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getBoolean("continue_artist", false)) }
 
     DisposableEffect(Unit) {
         val token = SessionToken(ctx, ComponentName(ctx, PlaybackService::class.java))
@@ -146,6 +152,24 @@ fun PlayerScreen() {
         while (true) { controller?.let { isPlaying = it.isPlaying; shuffleEnabled = it.shuffleModeEnabled; repeatMode = it.repeatMode }; delay(500) }
     }
 
+    fun artistOf(track: CloudTrack): String {
+        val parts = track.name.substringBeforeLast(" · ", "").split("/")
+        return if (parts.size >= 2) parts[parts.size - 2] else parts.firstOrNull() ?: "Unbekannter Interpret"
+    }
+    fun albumOf(track: CloudTrack): String = track.name.substringBeforeLast(" · ", "").substringAfterLast("/")
+    fun playArtistRandom(artist: String) {
+        val matches = cloudTracks.filter { artistOf(it).equals(artist, true) }.shuffled()
+        val player = controller ?: return
+        val media = matches.map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(albumOf(track)).build()).build() }
+        player.setMediaItems(media); player.prepare(); player.play(); current = "Zufallswiedergabe · " + artist; selectedArtist = null
+    }
+    fun playArtistAlbum(artist: String, album: String) {
+        val selected = cloudTracks.filter { artistOf(it).equals(artist, true) && albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
+        val rest = if (continueArtist) cloudTracks.filter { artistOf(it).equals(artist, true) && !albumOf(it).equals(album, true) }.shuffled() else emptyList()
+        val player = controller ?: return
+        val media = (selected + rest).map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(albumOf(track)).build()).build() }
+        player.setMediaItems(media); player.prepare(); player.play(); current = album; selectedArtist = null; showArtistAlbums = false
+    }
     fun playCloud(index: Int) {
         val player = controller ?: run { status = "Player startet noch."; return }
         val media = cloudTracks.map { track ->
