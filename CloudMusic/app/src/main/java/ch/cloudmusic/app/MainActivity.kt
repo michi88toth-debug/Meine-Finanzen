@@ -44,6 +44,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent { PlayerScreen() }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
 }
 
 @Composable
@@ -505,11 +510,15 @@ fun PlayerScreen() {
                     Button(enabled = !audiobookBusy && !busy, onClick = {
                         scope.launch {
                             try {
-                                if (!ctx.getSharedPreferences("cm_onedrive", 0).contains("refresh_token")) oneDrive.signIn()
-                                folderTargetAudiobook = true
-                                folderStack = listOf(null to "OneDrive")
-                                folders = oneDrive.listFolders()
-                                folderDialog = true
+                                if (!ctx.getSharedPreferences("cm_onedrive", 0).contains("refresh_token")) {
+                                    oneDrive.signIn()
+                                    status = "Microsoft-Anmeldung erfolgreich. Du kannst jetzt den Hörbuchordner auswählen."
+                                } else {
+                                    folderTargetAudiobook = true
+                                    folderStack = listOf(null to "OneDrive")
+                                    folders = oneDrive.listFolders()
+                                    folderDialog = true
+                                }
                             } catch (e: Exception) { status = e.message ?: "OneDrive-Verbindung fehlgeschlagen." }
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Cloud, null); Text("  Hörbuchordner hinzufügen") }
@@ -586,12 +595,14 @@ fun PlayerScreen() {
                                 if (!ctx.getSharedPreferences("cm_onedrive", 0).contains("refresh_token")) {
                                     status = "Microsoft-Anmeldung wird geöffnet …"
                                     oneDrive.signIn()
+                                    status = "Microsoft-Anmeldung erfolgreich. CloudMusic ist bereit. Tippe erneut auf „OneDrive-Ordner auswählen“, um deine Musikbibliothek zu laden."
+                                } else {
+                                    status = "OneDrive-Ordner werden geladen …"
+                                    folderStack = listOf(null to "OneDrive")
+                                    folders = oneDrive.listFolders()
+                                    folderDialog = true
+                                    status = "Bitte Musikordner auswählen."
                                 }
-                                status = "OneDrive-Ordner werden geladen …"
-                                folderStack = listOf(null to "OneDrive")
-                                folders = oneDrive.listFolders()
-                                folderDialog = true
-                                status = "Bitte Musikordner auswählen."
                             } catch (e: Exception) {
                                 status = e.message ?: "OneDrive-Verbindung fehlgeschlagen."
                             } finally { busy = false }
