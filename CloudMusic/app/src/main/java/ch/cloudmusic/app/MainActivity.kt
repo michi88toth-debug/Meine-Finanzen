@@ -42,7 +42,13 @@ import org.json.JSONArray
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { PlayerScreen() }
+        val crashFile = getFileStreamPath("cloudmusic_crashlog.txt")
+        val crashText = try { if (crashFile.exists()) crashFile.readText() else null } catch (_: Exception) { null }
+        if (!crashText.isNullOrBlank()) {
+            setContent { CrashReportScreen(crashText) }
+        } else {
+            setContent { PlayerScreen() }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -680,6 +686,32 @@ fun PlayerScreen() {
                 }
             }
         }
+        }
+    }
+}
+
+
+@Composable
+fun CrashReportScreen(crashText: String) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF1ED760), background = Color(0xFF101411))) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("CloudMusic – Absturzdiagnose", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+            Text("Der letzte App-Start ist abgestürzt. Kopiere bitte diesen Fehlertext und sende ihn hier im Chat.", color = Color.LightGray)
+            Button(onClick = {
+                val clipboard = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CloudMusic Absturzdiagnose", crashText))
+                android.widget.Toast.makeText(ctx, "Fehlertext kopiert", android.widget.Toast.LENGTH_SHORT).show()
+            }, modifier = Modifier.fillMaxWidth()) {
+                Text("Fehlertext kopieren")
+            }
+            Text("Fehlerprotokoll:", color = Color(0xFF1ED760))
+            androidx.compose.foundation.text.SelectionContainer {
+                Text(crashText, color = Color.White, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }
