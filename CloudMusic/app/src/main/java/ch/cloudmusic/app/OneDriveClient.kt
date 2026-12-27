@@ -144,6 +144,37 @@ class OneDriveClient(private val context: Context) {
         tracks.sortedBy { it.name.lowercase() }
     }
 
+
+    suspend fun updateMp3Metadata(track: CloudTrack, artist: String, albumArtist: String) = withContext(Dispatchers.IO) {
+        val response = httpClient.newCall(Request.Builder().url(track.streamUrl).get().build()).execute()
+        val bytes = response.use {
+            if (!it.isSuccessful) throw IllegalStateException("MP3-Download fehlgeschlagen (HTTP ${it.code}).")
+            it.body?.bytes() ?: throw IllegalStateException("MP3-Datei ist leer.")
+        }
+        val source = java.io.File(context.cacheDir, "edit_${track.id}.mp3")
+        val target = java.io.File(context.cacheDir, "edited_${track.id}.mp3")
+        try {
+            source.writeBytes(bytes)
+            val mp3 = com.mpatric.mp3agic.Mp3File(source.absolutePath)
+            val tag = mp3.id3v2Tag ?: com.mpatric.mp3agic.ID3v24Tag().also { mp3.id3v2Tag = it }
+            tag.artist = artist
+            tag.albumArtist = albumArtist
+            mp3.save(target.absolutePath)
+            val access = validAccessToken()
+            val request = Request.Builder()
+                .url("https://graph.microsoft.com/v1.0/me/drive/items/${track.id}/content")
+                .put(target.readBytes().toRequestBody("audio/mpeg".toMediaType()))
+                .header("Authorization", "Bearer $access")
+                .build()
+            httpClient.newCall(request).execute().use {
+                if (!it.isSuccessful) throw IllegalStateException("Speichern auf OneDrive fehlgeschlagen (HTTP ${it.code}).")
+            }
+        } finally {
+            source.delete()
+            target.delete()
+        }
+    }
+
     private suspend fun validAccessToken(): String {
         var access = prefs.getString("access_token", null) ?: throw IllegalStateException("Bitte zuerst OneDrive verbinden.")
         if (System.currentTimeMillis() > prefs.getLong("expires_at", 0L) - 60_000) {
