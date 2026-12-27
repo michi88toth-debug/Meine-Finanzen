@@ -152,7 +152,7 @@ class OneDriveClient(private val context: Context) {
             saveToken(token)
             access = token.getString("access_token")
         }
-        access
+        return access
     }
 
     private fun saveToken(token: JSONObject) {
