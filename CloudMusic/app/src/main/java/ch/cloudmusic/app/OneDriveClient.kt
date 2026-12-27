@@ -32,7 +32,7 @@ class OneDriveClient(private val context: Context) {
         val state = java.util.UUID.randomUUID().toString()
         val query = "client_id=${enc(CLIENT_ID)}&response_type=code&redirect_uri=${enc(REDIRECT)}&response_mode=query&scope=${enc(SCOPES)}&state=${enc(state)}&prompt=select_account"
         val authUri = Uri.parse("$AUTH_URL?$query")
-        val server = ServerSocket(53682, 1, InetAddress.getByName("0.0.0.0"))
+        val server = ServerSocket(53682, 1, InetAddress.getByName("127.0.0.1"))
         server.soTimeout = 180_000
         try {
             withContext(Dispatchers.Main) {
