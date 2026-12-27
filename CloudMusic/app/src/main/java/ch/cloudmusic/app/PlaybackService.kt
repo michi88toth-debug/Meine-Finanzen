@@ -1,11 +1,127 @@
 package ch.cloudmusic.app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
 class PlaybackService : MediaLibraryService() {
- private var player: ExoPlayer? = null
- private var session: MediaLibrarySession? = null
- override fun onCreate() { super.onCreate(); val p = ExoPlayer.Builder(this).build(); player = p; session = MediaLibrarySession.Builder(this, p, object: MediaLibrarySession.Callback {}).build() }
- override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
- override fun onDestroy() { session?.release(); player?.release(); session = null; player = null; super.onDestroy() }
+    private var player: ExoPlayer? = null
+    private var session: MediaLibrarySession? = null
+    override fun onCreate() {
+        super.onCreate()
+        val p = ExoPlayer.Builder(this).build()
+        player = p
+        session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {}).build()
+    }
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
+    override fun onDestroy() {
+        session?.release(); player?.release(); session = null; player = null
+        super.onDestroy()
+    }
+}
+
+class LibraryScanService : Service() {
+    companion object {
+        const val ACTION_SCAN = "ch.cloudmusic.app.SCAN_LIBRARY"
+        const val EXTRA_FOLDER_ID = "folder_id"
+        const val EXTRA_FOLDER_NAME = "folder_name"
+        private const val CHANNEL_ID = "library_scan"
+        private const val NOTIFICATION_ID = 2401
+    }
+    private val jobScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Musikbibliothek laden", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action != ACTION_SCAN) { stopSelf(startId); return START_NOT_STICKY }
+        val folderId = intent.getStringExtra(EXTRA_FOLDER_ID) ?: run { stopSelf(startId); return START_NOT_STICKY }
+        val folderName = intent.getStringExtra(EXTRA_FOLDER_NAME) ?: "OneDrive"
+        startAsForeground(makeNotification("Verbinde mit OneDrive …"))
+        try {
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CloudMusic:LibraryScan").apply {
+                setReferenceCounted(false)
+                acquire(4 * 60 * 60 * 1000L)
+            }
+        } catch (_: Exception) { }
+
+        jobScope.launch {
+            val prefs = getSharedPreferences("cm_scan", MODE_PRIVATE)
+            prefs.edit().putBoolean("running", true).putBoolean("finished", false)
+                .putString("status", "Bibliothek wird durchsucht …").putInt("count", 0).apply()
+            try {
+                val tracks = OneDriveClient(this@LibraryScanService).loadTracks(folderId, folderName) { count ->
+                    prefs.edit().putInt("count", count).putString("status", count.toString() + " Titel gefunden …").apply()
+                    if (count % 25 == 0) {
+                        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, makeNotification(count.toString() + " Titel gefunden …"))
+                    }
+                }
+                val array = JSONArray()
+                tracks.forEach { track ->
+                    array.put(JSONObject().put("id", track.id).put("name", track.name).put("url", track.streamUrl))
+                }
+                openFileOutput("cloudmusic_tracks.json", MODE_PRIVATE).use { it.write(array.toString().toByteArray(Charsets.UTF_8)) }
+                prefs.edit().putBoolean("running", false).putBoolean("finished", true)
+                    .putInt("count", tracks.size).putString("status", tracks.size.toString() + " Titel geladen.").apply()
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, makeNotification(tracks.size.toString() + " Titel geladen"))
+            } catch (e: Exception) {
+                prefs.edit().putBoolean("running", false).putBoolean("finished", false)
+                    .putString("status", e.message ?: "Laden fehlgeschlagen").apply()
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, makeNotification("Laden fehlgeschlagen"))
+            } finally {
+                wakeLock?.let { if (it.isHeld) it.release() }
+                wakeLock = null
+                stopForeground(STOP_FOREGROUND_DETACH)
+                stopSelf(startId)
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun startAsForeground(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else startForeground(NOTIFICATION_ID, notification)
+    }
+
+    private fun makeNotification(message: String): Notification =
+        NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("CloudMusic")
+            .setContentText(message)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+
+    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onDestroy() {
+        jobScope.cancel()
+        wakeLock?.let { if (it.isHeld) it.release() }
+        super.onDestroy()
+    }
 }
