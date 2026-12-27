@@ -22,6 +22,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Check CloudMusic signing secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in CLOUDMUSIC_KEYSTORE_BASE64 CLOUDMUSIC_KEYSTORE_PASSWORD CLOUDMUSIC_KEY_ALIAS CLOUDMUSIC_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Secret is missing or empty: $name"
+              missing=1
+            else
+              echo "Secret is present: $name"
+            fi
+          done
+          exit "$missing"
       - name: Install Android SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
@@ -33,10 +47,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$CLOUDMUSIC_KEYSTORE_BASE64" || -z "$CLOUDMUSIC_KEYSTORE_PASSWORD" || -z "$CLOUDMUSIC_KEY_ALIAS" || -z "$CLOUDMUSIC_KEY_PASSWORD" ]]; then
-            echo "::error::Missing CloudMusic signing secrets. Configure CLOUDMUSIC_KEYSTORE_BASE64, CLOUDMUSIC_KEYSTORE_PASSWORD, CLOUDMUSIC_KEY_ALIAS and CLOUDMUSIC_KEY_PASSWORD in GitHub Actions secrets."
-            exit 1
-          fi
           printf '%s' "$CLOUDMUSIC_KEYSTORE_BASE64" | base64 --decode > CloudMusic/app/cloudmusic-upload.jks
           test -s CloudMusic/app/cloudmusic-upload.jks
       - name: Build APK
