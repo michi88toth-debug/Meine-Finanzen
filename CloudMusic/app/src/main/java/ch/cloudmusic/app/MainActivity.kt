@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -112,6 +113,7 @@ fun PlayerScreen() {
     var continueArtist by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getBoolean("continue_artist", false)) }
     var audiobookMode by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getBoolean("last_audiobook_mode", false)) }
     var favoriteArtists by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getStringSet("favorite_artists", emptySet()).orEmpty()) }
+    var favoriteAlbums by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getStringSet("favorite_albums", emptySet()).orEmpty()) }
     var recentTracks by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getStringSet("recent_tracks", emptySet()).orEmpty().toList()) }
     var recentArtists by remember { mutableStateOf(runCatching { val a = JSONArray(ctx.getSharedPreferences("cm_settings", 0).getString("recent_artists", "[]")); (0 until a.length()).map { a.getString(it) } }.getOrDefault(emptyList())) }
     var homeTab by remember { mutableIntStateOf(0) }
@@ -140,6 +142,16 @@ fun PlayerScreen() {
     var playlistEditMode by remember { mutableStateOf(false) }
     var draftPlaylistIds by remember { mutableStateOf(listOf<String>()) }
     var showResetConfirm by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showExpandedPlayer || selectedArtist != null || activePlaylist != null || homeTab == 1) {
+        when {
+            showExpandedPlayer -> showExpandedPlayer = false
+            selectedArtist != null && selectedArtistAlbum != null -> selectedArtistAlbum = null
+            selectedArtist != null -> selectedArtist = null
+            activePlaylist != null -> { activePlaylist = null; playlistEditMode = false }
+            homeTab == 1 -> { searchQuery = ""; homeTab = 0 }
+        }
+    }
 
     DisposableEffect(Unit) {
         val token = SessionToken(ctx, ComponentName(ctx, PlaybackService::class.java))
@@ -680,9 +692,9 @@ fun PlayerScreen() {
                         }
                     }
                     NavigationBar(containerColor = Color(0xFF171F1A), contentColor = Color.White) {
-                        NavigationBarItem(selected = homeTab == 0 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; homeTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Start") })
+                        NavigationBarItem(selected = homeTab == 0 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; searchQuery = ""; homeTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Start") })
                         NavigationBarItem(selected = homeTab == 1 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; homeTab = 1 }, icon = { Icon(Icons.Default.Search, null) }, label = { Text("Suchen") })
-                        NavigationBarItem(selected = homeTab == 2 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; homeTab = 2 }, icon = { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Bibliothek") })
+                        NavigationBarItem(selected = homeTab == 2 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; searchQuery = ""; homeTab = 2 }, icon = { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Bibliothek") })
                     }
                 }
             }
@@ -719,11 +731,17 @@ fun PlayerScreen() {
                             IconButton(onClick = { if (selectedArtistAlbum != null) selectedArtistAlbum = null else selectedArtist = null }) { Icon(Icons.Default.SkipPrevious, "Zurück", tint = Color.White) }
                             Text(if (selectedArtistAlbum == null) "Künstler" else "Album", color = Color.LightGray)
                             Spacer(Modifier.weight(1f))
-                            IconButton(onClick = {
-                                favoriteArtists = if (favoriteArtists.any { it.equals(artist, true) }) favoriteArtists.filterNot { it.equals(artist, true) }.toSet() else favoriteArtists + artist
-                                ctx.getSharedPreferences("cm_settings", 0).edit().putStringSet("favorite_artists", favoriteArtists).apply()
-                            }) {
-                                Icon(if (favoriteArtists.any { it.equals(artist, true) }) Icons.Default.Star else Icons.Default.StarBorder, "Favorit", tint = Color(0xFFFFD54F))
+                            if (selectedArtistAlbum == null) {
+                                IconButton(onClick = {
+                                    favoriteArtists = if (favoriteArtists.any { it.equals(artist, true) }) favoriteArtists.filterNot { it.equals(artist, true) }.toSet() else favoriteArtists + artist
+                                    ctx.getSharedPreferences("cm_settings", 0).edit().putStringSet("favorite_artists", favoriteArtists).apply()
+                                }) { Icon(if (favoriteArtists.any { it.equals(artist, true) }) Icons.Default.Star else Icons.Default.StarBorder, "Künstlerfavorit", tint = Color(0xFFFFD54F)) }
+                            } else {
+                                val albumKey = "$" + "{artist}|||" + "$" + "{selectedArtistAlbum}"
+                                IconButton(onClick = {
+                                    favoriteAlbums = if (favoriteAlbums.contains(albumKey)) favoriteAlbums - albumKey else favoriteAlbums + albumKey
+                                    ctx.getSharedPreferences("cm_settings", 0).edit().putStringSet("favorite_albums", favoriteAlbums).apply()
+                                }) { Icon(if (favoriteAlbums.contains(albumKey)) Icons.Default.Star else Icons.Default.StarBorder, "Albumfavorit", tint = Color(0xFFFFD54F)) }
                             }
                         }
                         if (selectedArtistAlbum == null) {
@@ -788,16 +806,7 @@ fun PlayerScreen() {
                                     }
                                 }
                                 Spacer(Modifier.height(8.dp))
-                                Text("FAVORITEN", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
-                                if (favoriteArtists.isEmpty()) Text("Markiere Künstler mit dem Stern, um sie hier zu speichern.", color = Color.LightGray)
-                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    favoriteArtists.sortedBy { it.lowercase() }.forEach { artist ->
-                                        Column(Modifier.width(88.dp).clickable { selectedArtist = artist }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                            Surface(Modifier.size(76.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760), style = MaterialTheme.typography.headlineMedium) } }
-                                            Spacer(Modifier.height(6.dp)); Text(artist, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                        }
-                                    }
-                                }
+
                             } else {
                                 Text("Deine Hörbücher findest du in der Bibliothek.", color = Color.LightGray)
                                 if (audiobookBusy) {
@@ -953,19 +962,36 @@ fun PlayerScreen() {
                                         }
                                     }
                                 }
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    Text("PLAYLISTS", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                                    FilledIconButton(onClick = { playlistName = ""; showCreatePlaylist = true }, modifier = Modifier.size(42.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) { Icon(Icons.Default.Add, "Playlist erstellen") }
-                                }
+                                Text("PLAYLISTS", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
                                 val lists = playlists.entries.sortedBy { it.key.lowercase() }
-                                if (lists.isEmpty()) Text("Noch keine Playlists erstellt.", color = Color.LightGray)
-                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    lists.forEach { (name, ids) ->
-                                        Surface(Modifier.width(158.dp).height(78.dp).clickable { activePlaylist = name }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
-                                            Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                                Icon(Icons.Default.QueueMusic, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(9.dp))
-                                                Column { Text(name, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall); Text("\${ids.size} Titel", color = Color.LightGray, style = MaterialTheme.typography.labelSmall) }
-                                            }
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    FilledIconButton(onClick = { playlistName = ""; showCreatePlaylist = true }, modifier = Modifier.size(76.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) { Icon(Icons.Default.Add, "Playlist erstellen", modifier = Modifier.size(30.dp)) }
+                                    lists.forEach { (name, _) ->
+                                        Column(Modifier.width(82.dp).clickable { activePlaylist = name }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                            Surface(Modifier.size(76.dp), color = Color(0xFF1B3028), shape = CircleShape) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Default.QueueMusic, null, tint = Color(0xFF1ED760), modifier = Modifier.size(30.dp)) } }
+                                            Spacer(Modifier.height(5.dp))
+                                            Text(name, color = Color.White, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                Text("FAVORITEN KÜNSTLER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    favoriteArtists.sortedBy { it.lowercase() }.forEach { artist ->
+                                        Column(Modifier.width(82.dp).clickable { selectedArtist = artist; selectedArtistAlbum = null }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                            Surface(Modifier.size(76.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760), style = MaterialTheme.typography.headlineMedium) } }
+                                            Spacer(Modifier.height(5.dp)); Text(artist, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                        }
+                                    }
+                                }
+                                Text("FAVORITEN ALBEN", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    favoriteAlbums.sortedBy { it.substringAfter("|||").lowercase() }.forEach { key ->
+                                        val artistName = key.substringBefore("|||")
+                                        val albumName = key.substringAfter("|||", "")
+                                        Column(Modifier.width(82.dp).clickable { selectedArtist = artistName; selectedArtistAlbum = albumName; homeTab = 2 }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                            Surface(Modifier.size(76.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Default.Album, null, tint = Color(0xFF1ED760), modifier = Modifier.size(34.dp)) } }
+                                            Spacer(Modifier.height(5.dp)); Text(albumName, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                         }
                                     }
                                 }
