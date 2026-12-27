@@ -80,6 +80,12 @@ fun PlayerScreen() {
     var rewindMinutes by remember { mutableIntStateOf(5) }
     var showResumePrompt by remember { mutableStateOf(false) }
     var selectedAudiobookAlbum by remember { mutableStateOf<String?>(null) }
+    var scanNotice by remember { mutableStateOf<String?>(null) }
+    var playlists by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
+    var selectedTrackIds by remember { mutableStateOf(setOf<String>()) }
+    var showCreatePlaylist by remember { mutableStateOf(false) }
+    var playlistName by remember { mutableStateOf("") }
+    var activePlaylist by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(Unit) {
         val token = SessionToken(ctx, ComponentName(ctx, PlaybackService::class.java))
@@ -138,7 +144,14 @@ fun PlayerScreen() {
             catch (_: Exception) { null }
         }
         songs = restored.map { it.first }; names = restored.map { it.second }
-
+        try {
+            val raw = ctx.getSharedPreferences("cm_playlists", 0).getString("items", "[]") ?: "[]"
+            val arr = JSONArray(raw)
+            playlists = (0 until arr.length()).associate { i ->
+                val item = arr.getJSONObject(i); val ids = item.getJSONArray("ids")
+                item.getString("name") to (0 until ids.length()).map { ids.getString(it) }
+            }
+        } catch (_: Exception) { playlists = emptyMap() }
     }
     
     LaunchedEffect(busy) {
@@ -158,11 +171,19 @@ fun PlayerScreen() {
                         CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
                     }
                     status = cloudTracks.size.toString() + " Titel geladen."
-                } catch (e: Exception) { status = "Bibliothek geladen, Liste konnte nicht geöffnet werden: " + (e.message ?: "") }
+                    scanNotice = "OneDrive-Import abgeschlossen: ${cloudTracks.size} Musiktitel wurden geladen."
+                    selectedTrackIds = emptySet()
+                } catch (e: Exception) {
+                    status = "Bibliothek konnte nicht geöffnet werden: " + (e.message ?: "")
+                    scanNotice = "OneDrive-Import fehlgeschlagen: " + (e.message ?: "Bibliothek konnte nicht gelesen werden.")
+                }
                 busy = false
                 break
             }
-            if (!running && !finished) { busy = false; break }
+            if (!running && !finished) {
+                scanNotice = "OneDrive-Import fehlgeschlagen: " + (scanStatus ?: "Unbekannter Fehler beim Laden.")
+                busy = false; break
+            }
             delay(1000)
         }
     }
@@ -197,11 +218,18 @@ fun PlayerScreen() {
                         CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
                     }
                     status = audiobookTracks.size.toString() + " Hörbuchtitel geladen."
-                } catch (e: Exception) { status = "Hörbuchbibliothek konnte nicht geöffnet werden: " + (e.message ?: "") }
+                    scanNotice = "Hörbuch-Import abgeschlossen: ${audiobookTracks.size} Titel wurden geladen."
+                } catch (e: Exception) {
+                    status = "Hörbuchbibliothek konnte nicht geöffnet werden: " + (e.message ?: "")
+                    scanNotice = "Hörbuch-Import fehlgeschlagen: " + (e.message ?: "Bibliothek konnte nicht gelesen werden.")
+                }
                 audiobookBusy = false
                 break
             }
-            if (!scanPrefs.getBoolean("running", false) && !finished) { audiobookBusy = false; break }
+            if (!scanPrefs.getBoolean("running", false) && !finished) {
+                scanNotice = "Hörbuch-Import fehlgeschlagen: " + (scanStatus ?: "Unbekannter Fehler beim Laden.")
+                audiobookBusy = false; break
+            }
             delay(1000)
         }
     }
@@ -266,6 +294,23 @@ fun PlayerScreen() {
     }
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF1ED760), background = Color(0xFF101411))) {
 
+    if (showCreatePlaylist) {
+        AlertDialog(onDismissRequest = { showCreatePlaylist = false }, title = { Text("Neue Playlist") }, text = {
+            Column { Text("${selectedTrackIds.size} Titel ausgewählt"); OutlinedTextField(value = playlistName, onValueChange = { playlistName = it }, label = { Text("Playlistname") }, singleLine = true) }
+        }, confirmButton = { TextButton(enabled = playlistName.isNotBlank(), onClick = {
+            val name = playlistName.trim()
+            if (name.isNotEmpty()) {
+                playlists = playlists + (name to selectedTrackIds.toList())
+                val arr = JSONArray()
+                playlists.forEach { (title, ids) -> val idArray = JSONArray(); ids.forEach { idArray.put(it) }; arr.put(org.json.JSONObject().put("name", title).put("ids", idArray)) }
+                ctx.getSharedPreferences("cm_playlists", 0).edit().putString("items", arr.toString()).apply()
+                selectedTrackIds = emptySet(); showCreatePlaylist = false; status = "Playlist «$name» erstellt."
+            }
+        }) { Text("Erstellen") } }, dismissButton = { TextButton(onClick = { showCreatePlaylist = false }) { Text("Abbrechen") } })
+    }
+    if (scanNotice != null) {
+        AlertDialog(onDismissRequest = { scanNotice = null }, title = { Text(if (scanNotice!!.contains("fehlgeschlagen")) "Import fehlgeschlagen" else "Import abgeschlossen") }, text = { Text(scanNotice!!) }, confirmButton = { TextButton(onClick = { scanNotice = null }) { Text("OK") } })
+    }
     if (showSleepTimer) {
         AlertDialog(
             onDismissRequest = { showSleepTimer = false },
@@ -520,6 +565,16 @@ fun PlayerScreen() {
                     }
                 }
                 val matchingArtists = cloudTracks.map { artistOf(it) }.distinct().filter { searchQuery.isNotBlank() && it.contains(searchQuery, true) }.sorted()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { selectedTrackIds = if (selectedTrackIds.size == cloudTracks.size) emptySet() else cloudTracks.map { it.id }.toSet() }, modifier = Modifier.weight(1f)) { Text(if (selectedTrackIds.size == cloudTracks.size && cloudTracks.isNotEmpty()) "Auswahl aufheben" else "Alle markieren") }
+                    Button(onClick = { playlistName = ""; showCreatePlaylist = true }, enabled = selectedTrackIds.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("Playlist erstellen") }
+                }
+                if (activePlaylist != null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("PLAYLIST · $activePlaylist", color = Color(0xFF1ED760)); TextButton(onClick = { activePlaylist = null }) { Text("Zurück") } }
+                } else if (playlists.isNotEmpty()) {
+                    Text("MEINE PLAYLISTS", color = Color(0xFF1ED760), modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+                    playlists.forEach { (name, ids) -> Row(Modifier.fillMaxWidth().clickable { activePlaylist = name }.padding(vertical = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) { Text(name, color = Color.White); Text("${ids.size} Titel", color = Color.LightGray) } }
+                }
                 LazyColumn(Modifier.weight(1f)) {
                     if (matchingArtists.isNotEmpty()) {
                         item { Text("INTERPRETEN", color = Color(0xFF1ED760), modifier = Modifier.padding(vertical = 8.dp)) }
@@ -527,11 +582,11 @@ fun PlayerScreen() {
                     }
                     if (cloudTracks.isNotEmpty()) {
                         item { Text("ONEDRIVE · " + cloudTracks.size + " TITEL", color = Color(0xFF1ED760), modifier = Modifier.padding(vertical = 8.dp)) }
-                        itemsIndexed(cloudTracks.filter { searchQuery.isBlank() || it.name.contains(searchQuery, ignoreCase = true) }) { _, track ->
+                        itemsIndexed(cloudTracks.filter { track -> (activePlaylist == null || playlists[activePlaylist]?.contains(track.id) == true) && (searchQuery.isBlank() || track.name.contains(searchQuery, ignoreCase = true)) }) { _, track ->
                             val index = cloudTracks.indexOf(track)
-                            Row(Modifier.fillMaxWidth().clickable { playCloud(index) }.padding(12.dp)) {
-                                Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
-                                Spacer(Modifier.width(12.dp)); Text(track.name, color = Color.White)
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Checkbox(checked = selectedTrackIds.contains(track.id), onCheckedChange = { checked -> selectedTrackIds = if (checked) selectedTrackIds + track.id else selectedTrackIds - track.id })
+                                Row(Modifier.weight(1f).clickable { playCloud(index) }.padding(8.dp)) { Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(track.name, color = Color.White) }
                             }
                         }
                     }
