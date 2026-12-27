@@ -38,6 +38,8 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -97,8 +99,10 @@ fun PlayerScreen() {
     var showArtistAlbums by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var continueArtist by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getBoolean("continue_artist", false)) }
-    var audiobookMode by remember { mutableStateOf(false) }
-    var homeTab by remember { mutableIntStateOf(0) }
+    var audiobookMode by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getBoolean("last_audiobook_mode", false)) }
+    var favoriteArtists by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getStringSet("favorite_artists", emptySet()).orEmpty()) }
+    var recentTracks by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getStringSet("recent_tracks", emptySet()).orEmpty().toList()) }
+    var homeTab by remember { mutableIntStateOf(ctx.getSharedPreferences("cm_settings", 0).getInt(if (ctx.getSharedPreferences("cm_settings", 0).getBoolean("last_audiobook_mode", false)) "last_audiobook_tab" else "last_music_tab", 0)) }
     var showExpandedPlayer by remember { mutableStateOf(false) }
     var audiobookTracks by remember { mutableStateOf(listOf<CloudTrack>()) }
     var audiobookBusy by remember { mutableStateOf(false) }
@@ -274,6 +278,7 @@ fun PlayerScreen() {
         }
     }
 
+    LaunchedEffect(audiobookMode, homeTab) { ctx.getSharedPreferences("cm_settings", 0).edit().putBoolean("last_audiobook_mode", audiobookMode).putInt(if (audiobookMode) "last_audiobook_tab" else "last_music_tab", homeTab).apply() }
     LaunchedEffect(audiobookMode) {
         while (true) {
             val prefsName = if (audiobookMode) "cm_audiobooks" else "cm_sleep"
@@ -364,6 +369,8 @@ fun PlayerScreen() {
         }
         player.setMediaItems(media, if (continueArtist) 0 else index, 0); player.prepare(); player.play()
         current = selectedTrack.name.substringAfterLast(" · ")
+        recentTracks = (listOf(selectedTrack.id) + recentTracks.filter { it != selectedTrack.id }).take(12)
+        ctx.getSharedPreferences("cm_settings", 0).edit().putStringSet("recent_tracks", recentTracks.toSet()).apply()
     }
 
     if (selectedArtist != null) { /* artist dialog follows below */ }
@@ -374,7 +381,7 @@ fun PlayerScreen() {
         AlertDialog(onDismissRequest = { selectedArtist = null; showArtistAlbums = false }, title = { Text(artist) }, text = {
             Column {
                 if (!showArtistAlbums) {
-                    Text(cloudTracks.count { artistOf(it).equals(artist, true) }.toString() + " Titel · " + albums.size + " Alben", color = Color.Gray)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { Text(cloudTracks.count { artistOf(it).equals(artist, true) }.toString() + " Titel · " + albums.size + " Alben", color = Color.Gray); IconButton(onClick = { favoriteArtists = if (favoriteArtists.contains(artist)) favoriteArtists - artist else favoriteArtists + artist; ctx.getSharedPreferences("cm_settings", 0).edit().putStringSet("favorite_artists", favoriteArtists).apply() }) { Icon(if (favoriteArtists.contains(artist)) Icons.Default.Star else Icons.Default.StarBorder, "Favorit", tint = Color(0xFFFFD54F)) } }
                     Spacer(Modifier.height(12.dp))
                     Button(onClick = { playArtistRandom(artist) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Shuffle, null); Text("  Alle Titel zufällig abspielen") }
                     OutlinedButton(onClick = { showArtistAlbums = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Album, null); Text("  Diskographie anzeigen") }
@@ -585,7 +592,7 @@ fun PlayerScreen() {
                     Box {
                         IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Default.Menu, contentDescription = "Menü", tint = Color.White) }
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                            DropdownMenuItem(text = { Text("Mit OneDrive verbinden") }, onClick = { menuExpanded = false; openOneDriveFolderPicker() })
+                            DropdownMenuItem(text = { Text(if (audiobookMode) "Hörbuchordner festlegen" else "Musikordner festlegen") }, onClick = { menuExpanded = false; openOneDriveFolderPicker() })
                             DropdownMenuItem(text = { Text("Datenbank aktualisieren") }, onClick = { menuExpanded = false; rescanSavedLibrary(audiobookMode) })
                             if (!audiobookMode) DropdownMenuItem(text = { Text("Einstellungen") }, onClick = { menuExpanded = false; showSettings = true })
                             DropdownMenuItem(text = { Text("Bibliothek zurücksetzen") }, onClick = { menuExpanded = false; showResetConfirm = true })
@@ -732,7 +739,7 @@ fun PlayerScreen() {
     if (showExpandedPlayer) {
         Dialog(onDismissRequest = { showExpandedPlayer = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.fillMaxSize(), color = Color(0xFF101411)) {
-                Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = { showExpandedPlayer = false }) { Icon(Icons.Default.Close, contentDescription = "Schliessen", tint = Color.White) }
