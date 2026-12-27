@@ -18,14 +18,14 @@ class CloudMusicApplication : Application() {
                     writer.newLine()
                     writer.write("Thread: " + thread.name)
                     writer.newLine()
-                    error.printStackTrace(writer)
+                    error.printStackTrace(java.io.PrintWriter(writer))
                     var cause = error.cause
                     var depth = 0
                     while (cause != null && depth < 8) {
                         writer.newLine()
                         writer.write("Verursacht durch:")
                         writer.newLine()
-                        cause.printStackTrace(writer)
+                        cause.printStackTrace(java.io.PrintWriter(writer))
                         cause = cause.cause
                         depth++
                     }
