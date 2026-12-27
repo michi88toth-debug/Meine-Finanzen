@@ -19,6 +19,9 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -55,6 +58,10 @@ fun PlayerScreen() {
     var current by remember { mutableStateOf("Noch kein Song ausgewählt") }
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var isPlaying by remember { mutableStateOf(false) }
+    var shuffleEnabled by remember { mutableStateOf(false) }
+    var repeatMode by remember { mutableIntStateOf(0) }
 
     DisposableEffect(Unit) {
         val token = SessionToken(ctx, ComponentName(ctx, PlaybackService::class.java))
@@ -134,6 +141,10 @@ fun PlayerScreen() {
         }
     }
 
+    LaunchedEffect(controller) {
+        while (true) { controller?.let { isPlaying = it.isPlaying; shuffleEnabled = it.shuffleModeEnabled; repeatMode = it.repeatMode }; delay(500) }
+    }
+
     fun playCloud(index: Int) {
         val player = controller ?: run { status = "Player startet noch."; return }
         val media = cloudTracks.map { MediaItem.fromUri(Uri.parse(it.streamUrl)) }
@@ -205,7 +216,9 @@ fun PlayerScreen() {
             Column(Modifier.fillMaxSize().padding(padding).padding(18.dp)) {
                 Text("CloudMusic", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF1ED760))
                 Text("Deine Musik. Deine Cloud.", color = Color.LightGray)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Titel, Interpret oder Album suchen") }, leadingIcon = { Icon(Icons.Default.Search, null) })
+                Spacer(Modifier.height(8.dp))
                 Button(
                     enabled = !busy,
                     onClick = {
@@ -241,18 +254,24 @@ fun PlayerScreen() {
                 Spacer(Modifier.height(8.dp))
                 Text(status, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(12.dp))
-                Text(current, color = Color.White)
-                Row {
-                    IconButton(onClick = { controller?.seekToPrevious() }) { Icon(Icons.Default.SkipPrevious, null) }
-                    IconButton(onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } }) {
-                        Icon(if (controller?.isPlaying == true) Icons.Default.Pause else Icons.Default.PlayArrow, null)
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF202923))) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("JETZT LÄUFT", color = Color(0xFF1ED760), style = MaterialTheme.typography.labelSmall)
+                        Text(current, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            IconButton(onClick = { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled; shuffleEnabled = it.shuffleModeEnabled } }) { Icon(Icons.Default.Shuffle, null, tint = if (shuffleEnabled) Color(0xFF1ED760) else Color.LightGray) }
+                            IconButton(onClick = { controller?.seekToPrevious() }) { Icon(Icons.Default.SkipPrevious, null, tint = Color.White) }
+                            FilledIconButton(onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } }) { Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null) }
+                            IconButton(onClick = { controller?.seekToNext() }) { Icon(Icons.Default.SkipNext, null, tint = Color.White) }
+                            IconButton(onClick = { controller?.let { it.repeatMode = (it.repeatMode + 1) % 3; repeatMode = it.repeatMode } }) { Icon(Icons.Default.Repeat, null, tint = if (repeatMode != 0) Color(0xFF1ED760) else Color.LightGray) }
+                        }
                     }
-                    IconButton(onClick = { controller?.seekToNext() }) { Icon(Icons.Default.SkipNext, null) }
                 }
-                LazyColumn {
+                LazyColumn(Modifier.weight(1f)) {
                     if (cloudTracks.isNotEmpty()) {
                         item { Text("ONEDRIVE · " + cloudTracks.size + " TITEL", color = Color(0xFF1ED760), modifier = Modifier.padding(vertical = 8.dp)) }
-                        itemsIndexed(cloudTracks) { index, track ->
+                        itemsIndexed(cloudTracks.filter { searchQuery.isBlank() || it.name.contains(searchQuery, ignoreCase = true) }) { _, track ->
+                            val index = cloudTracks.indexOf(track)
                             Row(Modifier.fillMaxWidth().clickable { playCloud(index) }.padding(12.dp)) {
                                 Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
                                 Spacer(Modifier.width(12.dp)); Text(track.name, color = Color.White)
@@ -261,7 +280,8 @@ fun PlayerScreen() {
                     }
                     if (names.isNotEmpty()) {
                         item { Text("LOKALE DATEIEN", color = Color(0xFF1ED760), modifier = Modifier.padding(vertical = 8.dp)) }
-                        itemsIndexed(names) { index, name ->
+                        itemsIndexed(names.filter { searchQuery.isBlank() || it.contains(searchQuery, ignoreCase = true) }) { _, name ->
+                            val index = names.indexOf(name)
                             Row(Modifier.fillMaxWidth().clickable {
                                 controller?.let { player ->
                                     player.setMediaItems(songs.map { MediaItem.fromUri(it) }, index, 0)
