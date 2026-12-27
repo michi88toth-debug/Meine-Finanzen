@@ -297,7 +297,7 @@ fun PlayerScreen() {
         while (true) {
             val mediaId = player.currentMediaItem?.mediaId
             val track = audiobookTracks.firstOrNull { it.id == mediaId }
-            if (track != null && player.currentPosition >= 0L) {
+            if (track != null && player.currentPosition > 0L) {
                 val bookKey = audiobookBookKey(track)
                 val volumeKey = audiobookVolumeKey(track)
                 val updated = AudiobookResume(bookKey, track.id, volumeKey, player.currentPosition, System.currentTimeMillis())
@@ -459,7 +459,7 @@ fun PlayerScreen() {
     }
     fun resumeAudiobook(bookKey: String) {
         val saved = audiobookRecent.firstOrNull { it.bookKey == bookKey } ?: return
-        if (audiobookTracks.none { it.id == saved.trackId }) { selectedAudiobookAlbum = bookKey; selectedAudiobookVolume = saved.volumeKey; homeTab = 2; return }
+        if (audiobookTracks.none { it.id == saved.trackId }) { selectedAudiobookAlbum = bookKey; selectedAudiobookVolume = null; homeTab = 2; return }
         playAudiobookVolume(saved.bookKey, saved.volumeKey, saved.trackId, saved.positionMs)
     }
 
