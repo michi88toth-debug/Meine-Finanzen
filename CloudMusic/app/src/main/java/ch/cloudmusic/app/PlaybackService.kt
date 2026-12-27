@@ -30,7 +30,8 @@ class PlaybackService : MediaLibraryService() {
         super.onCreate()
         val p = ExoPlayer.Builder(this).build()
         player = p
-        session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {}).build()
+        session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {})
+            .setId("cloudmusic_music_session").build()
     }
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
     override fun onDestroy() {
@@ -151,7 +152,8 @@ class AudiobookPlaybackService : MediaLibraryService() {
         super.onCreate()
         val p = ExoPlayer.Builder(this).build()
         player = p
-        session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {}).build()
+        session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {})
+            .setId("cloudmusic_audiobook_session").build()
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
