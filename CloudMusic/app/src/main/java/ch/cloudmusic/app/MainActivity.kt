@@ -69,6 +69,16 @@ fun PlayerScreen() {
     var showArtistAlbums by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var continueArtist by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getBoolean("continue_artist", false)) }
+    var audiobookMode by remember { mutableStateOf(false) }
+    var audiobookTracks by remember { mutableStateOf(listOf<CloudTrack>()) }
+    var audiobookBusy by remember { mutableStateOf(false) }
+    var folderTargetAudiobook by remember { mutableStateOf(false) }
+    var audiobookController by remember { mutableStateOf<MediaController?>(null) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showSleepTimer by remember { mutableStateOf(false) }
+    var sleepMinutes by remember { mutableIntStateOf(45) }
+    var rewindMinutes by remember { mutableIntStateOf(5) }
+    var showResumePrompt by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         val token = SessionToken(ctx, ComponentName(ctx, PlaybackService::class.java))
@@ -77,6 +87,14 @@ fun PlayerScreen() {
             try { controller = future.get() } catch (_: Exception) { status = "Player-Dienst konnte nicht gestartet werden." }
         }, MoreExecutors.directExecutor())
         onDispose { controller?.release() }
+    }
+    DisposableEffect(Unit) {
+        val token = SessionToken(ctx, ComponentName(ctx, AudiobookPlaybackService::class.java))
+        val future = MediaController.Builder(ctx, token).buildAsync()
+        future.addListener({
+            try { audiobookController = future.get() } catch (_: Exception) { status = "Hörbuchplayer konnte nicht gestartet werden." }
+        }, MoreExecutors.directExecutor())
+        onDispose { audiobookController?.release() }
     }
 
     fun addUris(uris: List<Uri>) {
@@ -144,6 +162,45 @@ fun PlayerScreen() {
                 break
             }
             if (!running && !finished) { busy = false; break }
+            delay(1000)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            val file = ctx.getFileStreamPath("cloudmusic_audiobooks.json")
+            if (file.exists()) {
+                val array = JSONArray(file.readText())
+                audiobookTracks = (0 until array.length()).map { i ->
+                    val item = array.getJSONObject(i)
+                    CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
+                }
+            }
+            showResumePrompt = ctx.getSharedPreferences("cm_audiobooks", 0).getBoolean("sleep_expired", false)
+        } catch (_: Exception) { }
+    }
+
+    LaunchedEffect(audiobookBusy) {
+        if (!audiobookBusy) return@LaunchedEffect
+        val scanPrefs = ctx.getSharedPreferences("cm_audiobook_scan", 0)
+        while (true) {
+            val finished = scanPrefs.getBoolean("finished", false)
+            val scanStatus = scanPrefs.getString("status", null)
+            if (!scanStatus.isNullOrBlank()) status = scanStatus
+            if (finished) {
+                try {
+                    val json = ctx.openFileInput("cloudmusic_audiobooks.json").bufferedReader().use { it.readText() }
+                    val array = JSONArray(json)
+                    audiobookTracks = (0 until array.length()).map { i ->
+                        val item = array.getJSONObject(i)
+                        CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
+                    }
+                    status = audiobookTracks.size.toString() + " Hörbuchtitel geladen."
+                } catch (e: Exception) { status = "Hörbuchbibliothek konnte nicht geöffnet werden: " + (e.message ?: "") }
+                audiobookBusy = false
+                break
+            }
+            if (!scanPrefs.getBoolean("running", false) && !finished) { audiobookBusy = false; break }
             delay(1000)
         }
     }
@@ -245,30 +302,95 @@ fun PlayerScreen() {
                         val selected = folderStack.lastOrNull()
                         if (selected != null && selected.first != null) {
                             folderDialog = false
-                            busy = true
-                            status = "Bibliothek wird im Hintergrund geladen …"
-                            ctx.getSharedPreferences("cm_scan", 0).edit()
+                            if (folderTargetAudiobook) audiobookBusy = true else busy = true
+                            status = if (folderTargetAudiobook) "Hörbuchbibliothek wird geladen …" else "Bibliothek wird im Hintergrund geladen …"
+                            val scanPrefsName = if (folderTargetAudiobook) "cm_audiobook_scan" else "cm_scan"
+                            ctx.getSharedPreferences(scanPrefsName, 0).edit()
                                 .putBoolean("running", true).putBoolean("finished", false)
                                 .putInt("count", 0).putString("status", "OneDrive-Scan wird gestartet …").apply()
                             val scanIntent = Intent(ctx, LibraryScanService::class.java).apply {
                                 action = LibraryScanService.ACTION_SCAN
                                 putExtra(LibraryScanService.EXTRA_FOLDER_ID, selected.first!!)
                                 putExtra(LibraryScanService.EXTRA_FOLDER_NAME, selected.second)
+                                putExtra(LibraryScanService.EXTRA_IS_AUDIOBOOK, folderTargetAudiobook)
                             }
                             try { ctx.startForegroundService(scanIntent) }
                             catch (e: Exception) {
-                                busy = false
+                                if (folderTargetAudiobook) audiobookBusy = false else busy = false
                                 status = "Hintergrundladen konnte nicht gestartet werden: " + (e.message ?: "")
                             }
-                        } else { status = "Bitte zuerst einen Musikordner öffnen."; }
+                        } else { status = if (folderTargetAudiobook) "Bitte zuerst einen Hörbuchordner öffnen." else "Bitte zuerst einen Musikordner öffnen."; }
                     }) { Text("Diesen Ordner auswählen") }
                 },
                 dismissButton = { TextButton(onClick = { folderDialog = false }) { Text("Abbrechen") } }
             )
         }
+        if (audiobookMode) {
+            Scaffold(containerColor = Color(0xFF101411)) { padding ->
+                Column(Modifier.fillMaxSize().padding(padding).padding(18.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column { Text("CloudMusic", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF1ED760)); Text("Hörbuchplayer", color = Color.LightGray) }
+                        Box {
+                            TextButton(onClick = { menuExpanded = true }) { Text("Menü", color = Color.White) }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                DropdownMenuItem(text = { Text("Zu Musikplayer") }, onClick = { audiobookMode = false; menuExpanded = false })
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Button(enabled = !audiobookBusy && !busy, onClick = {
+                        scope.launch {
+                            try {
+                                if (!ctx.getSharedPreferences("cm_onedrive", 0).contains("refresh_token")) oneDrive.signIn()
+                                folderTargetAudiobook = true
+                                folderStack = listOf(null to "OneDrive")
+                                folders = oneDrive.listFolders()
+                                folderDialog = true
+                            } catch (e: Exception) { status = e.message ?: "OneDrive-Verbindung fehlgeschlagen." }
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Cloud, null); Text("  Hörbuchordner hinzufügen") }
+                    OutlinedButton(onClick = { showSleepTimer = true }, modifier = Modifier.fillMaxWidth()) { Text("Sleeptimer einstellen") }
+                    Spacer(Modifier.height(8.dp))
+                    Text(status, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF202923))) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text("JETZT LÄUFT", color = Color(0xFF1ED760), style = MaterialTheme.typography.labelSmall)
+                            Text(audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch ausgewählt", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                IconButton(onClick = { audiobookController?.seekToPrevious() }) { Icon(Icons.Default.SkipPrevious, null, tint = Color.White) }
+                                FilledIconButton(onClick = { audiobookController?.let { if (it.isPlaying) it.pause() else it.play() } }) { Icon(if (audiobookController?.isPlaying == true) Icons.Default.Pause else Icons.Default.PlayArrow, null) }
+                                IconButton(onClick = { audiobookController?.seekToNext() }) { Icon(Icons.Default.SkipNext, null, tint = Color.White) }
+                            }
+                        }
+                    }
+                    Text("MEINE HÖRBÜCHER · ${audiobookTracks.size}", color = Color(0xFF1ED760), modifier = Modifier.padding(vertical = 8.dp))
+                    LazyColumn(Modifier.weight(1f)) {
+                        itemsIndexed(audiobookTracks) { index, track ->
+                            Row(Modifier.fillMaxWidth().clickable {
+                                audiobookController?.let { player ->
+                                    val queue = audiobookTracks.map { item ->
+                                        MediaItem.Builder().setUri(Uri.parse(item.streamUrl))
+                                            .setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).setAlbumTitle(item.name.substringBeforeLast(" · ")).build()).build()
+                                    }
+                                    player.setMediaItems(queue, index, 0); player.prepare(); player.play()
+                                }
+                            }.padding(12.dp)) {
+                                Icon(Icons.Default.Album, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(track.name, color = Color.White)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
         Scaffold(containerColor = Color(0xFF101411)) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(18.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Column { Text("CloudMusic", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF1ED760)); Text("Deine Musik. Deine Cloud.", color = Color.LightGray) }; IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Einstellungen", tint = Color.White) } }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Column { Text("CloudMusic", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF1ED760)); Text("Deine Musik. Deine Cloud.", color = Color.LightGray) }; Box {
+                    TextButton(onClick = { menuExpanded = true }) { Text("Menü", color = Color.White) }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(text = { Text("Zu Hörbuchplayer") }, onClick = { audiobookMode = true; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("Einstellungen") }, onClick = { showSettings = true; menuExpanded = false })
+                    }
+                } }
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Titel, Interpret oder Album suchen") }, leadingIcon = { Icon(Icons.Default.Search, null) })
                 Spacer(Modifier.height(8.dp))
@@ -353,6 +475,7 @@ fun PlayerScreen() {
                     }
                 }
             }
+        }
         }
     }
 }
