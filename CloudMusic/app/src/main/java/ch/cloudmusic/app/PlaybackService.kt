@@ -25,16 +25,16 @@ import org.json.JSONObject
 
 class PlaybackService : MediaLibraryService() {
     companion object {
-        private const val ACTION_START_TIMER = "ch.cloudmusic.app.AUDIOBOOK_SLEEP_START"
-        private const val ACTION_CANCEL_TIMER = "ch.cloudmusic.app.AUDIOBOOK_SLEEP_CANCEL"
-        private const val EXTRA_MINUTES = "minutes"
+        const val ACTION_START_TIMER = "ch.cloudmusic.app.AUDIOBOOK_SLEEP_START"
+        const val ACTION_CANCEL_TIMER = "ch.cloudmusic.app.AUDIOBOOK_SLEEP_CANCEL"
+        const val EXTRA_MINUTES = "minutes"
     }
     private var player: ExoPlayer? = null
     private var session: MediaLibrarySession? = null
     private val timerHandler = Handler(Looper.getMainLooper())
     private val timerTask = Runnable {
         player?.pause()
-        getSharedPreferences("cm_sleep", MODE_PRIVATE).edit().putBoolean("sleep_expired", true).apply()
+        getSharedPreferences("cm_sleep", MODE_PRIVATE).edit().putBoolean("sleep_expired", true).putLong("sleep_deadline", 0L).apply()
     }
     override fun onCreate() {
         super.onCreate()
@@ -47,7 +47,7 @@ class PlaybackService : MediaLibraryService() {
         when (intent?.action) {
             ACTION_START_TIMER -> {
                 timerHandler.removeCallbacks(timerTask)
-                val minutes = intent.getIntExtra(EXTRA_MINUTES, 30).coerceIn(1, 720)
+                val minutes = intent.getIntExtra(EXTRA_MINUTES, 30).coerceIn(1, 90)
                 getSharedPreferences("cm_sleep", MODE_PRIVATE).edit()
                     .putBoolean("sleep_expired", false)
                     .putLong("sleep_deadline", System.currentTimeMillis() + minutes * 60_000L).apply()
