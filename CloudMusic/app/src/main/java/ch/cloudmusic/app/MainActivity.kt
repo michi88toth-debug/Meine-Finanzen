@@ -560,6 +560,7 @@ fun PlayerScreen() {
             containerColor = Color(0xFF101411),
             bottomBar = {
                 Column {
+                    if (homeTab != 0) {
                     val miniTitle = if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch" else current
                     Surface(Modifier.fillMaxWidth().clickable { showExpandedPlayer = true }, color = Color(0xFF173F37), shape = RoundedCornerShape(18.dp)) {
                         Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -574,6 +575,7 @@ fun PlayerScreen() {
                                 Icon(if ((if (audiobookMode) audiobookController?.isPlaying else isPlaying) == true) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color(0xFF1ED760))
                             }
                         }
+                    }
                     }
                     NavigationBar(containerColor = Color(0xFF171F1A), contentColor = Color.White) {
                         NavigationBarItem(selected = homeTab == 0, onClick = { homeTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Start") })
