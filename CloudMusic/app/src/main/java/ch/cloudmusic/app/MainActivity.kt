@@ -734,11 +734,11 @@ fun PlayerScreen() {
                             if (folderStack.size > 1) {
                                 Text("← Übergeordneter Ordner", modifier = Modifier.fillMaxWidth().clickable {
                                     scope.launch {
-                                        busy = true
+                                        if (folderTargetAudiobook) audiobookBusy = true else busy = true
                                         folderStack = folderStack.dropLast(1)
                                         val parent = folderStack.last()
                                         folders = oneDrive.listFolders(parent.first)
-                                        busy = false
+                                        if (folderTargetAudiobook) audiobookBusy = false else busy = false
                                     }
                                 }.padding(12.dp))
                             }
@@ -746,12 +746,12 @@ fun PlayerScreen() {
                         itemsIndexed(folders) { _, folder ->
                             Text("📁  ${folder.name}", modifier = Modifier.fillMaxWidth().clickable {
                                 scope.launch {
-                                    busy = true
+                                    if (folderTargetAudiobook) audiobookBusy = true else busy = true
                                     try {
                                         folderStack = folderStack + (folder.id to folder.name)
                                         folders = oneDrive.listFolders(folder.id)
                                     } catch (e: Exception) { status = e.message ?: "Ordner konnten nicht geladen werden." }
-                                    finally { busy = false }
+                                    finally { if (folderTargetAudiobook) audiobookBusy = false else busy = false }
                                 }
                             }.padding(12.dp))
                         }
@@ -1049,7 +1049,7 @@ fun PlayerScreen() {
                     }
                     else -> {
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (busy || audiobookBusy) {
+                            if ((!audiobookMode && busy) || (audiobookMode && audiobookBusy)) {
                                 val prefs = ctx.getSharedPreferences(if (audiobookMode) "cm_audiobook_scan" else "cm_scan", 0)
                                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2922)), shape = RoundedCornerShape(18.dp)) {
                                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
