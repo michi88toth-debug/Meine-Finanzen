@@ -12,6 +12,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -38,7 +40,14 @@ class PlaybackService : MediaLibraryService() {
     }
     override fun onCreate() {
         super.onCreate()
-        val p = ExoPlayer.Builder(this).build()
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build()
+        val p = ExoPlayer.Builder(this)
+            .setAudioAttributes(audioAttributes, true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
         player = p
         session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {})
             .setId("cloudmusic_music_session").build()
@@ -196,7 +205,14 @@ class AudiobookPlaybackService : MediaLibraryService() {
     }
     override fun onCreate() {
         super.onCreate()
-        val p = ExoPlayer.Builder(this).build()
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+            .build()
+        val p = ExoPlayer.Builder(this)
+            .setAudioAttributes(audioAttributes, true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
         player = p
         session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {})
             .setId("cloudmusic_audiobook_session").build()
