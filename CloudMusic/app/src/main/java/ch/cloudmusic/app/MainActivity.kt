@@ -65,6 +65,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 
+data class AudiobookResume(val bookKey: String, val trackId: String, val volumeKey: String, val positionMs: Long, val updatedAt: Long)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -130,6 +132,8 @@ fun PlayerScreen() {
     var rewindMinutes by remember { mutableIntStateOf(5) }
     var showResumePrompt by remember { mutableStateOf(false) }
     var selectedAudiobookAlbum by remember { mutableStateOf<String?>(null) }
+    var selectedAudiobookVolume by remember { mutableStateOf<String?>(null) }
+    var audiobookRecent by remember { mutableStateOf(listOf<AudiobookResume>()) }
     var scanNotice by remember { mutableStateOf<String?>(null) }
     var playlists by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var selectedTrackForPlaylist by remember { mutableStateOf<CloudTrack?>(null) }
@@ -143,9 +147,11 @@ fun PlayerScreen() {
     var draftPlaylistIds by remember { mutableStateOf(listOf<String>()) }
     var showResetConfirm by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = showExpandedPlayer || selectedArtist != null || activePlaylist != null || homeTab == 1) {
+    BackHandler(enabled = showExpandedPlayer || selectedArtist != null || activePlaylist != null || selectedAudiobookAlbum != null || selectedAudiobookVolume != null || homeTab == 1) {
         when {
             showExpandedPlayer -> showExpandedPlayer = false
+            selectedAudiobookVolume != null -> selectedAudiobookVolume = null
+            selectedAudiobookAlbum != null -> selectedAudiobookAlbum = null
             selectedArtist != null && selectedArtistAlbum != null -> selectedArtistAlbum = null
             selectedArtist != null -> selectedArtist = null
             activePlaylist != null -> { activePlaylist = null; playlistEditMode = false }
@@ -279,8 +285,29 @@ fun PlayerScreen() {
                     CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
                 }
             }
+            val resumeJson = ctx.getSharedPreferences("cm_audiobooks", 0).getString("recent_books", "[]") ?: "[]"
+            val resumeArray = JSONArray(resumeJson)
+            audiobookRecent = (0 until resumeArray.length()).map { i -> resumeArray.getJSONObject(i).let { AudiobookResume(it.getString("bookKey"), it.getString("trackId"), it.getString("volumeKey"), it.optLong("positionMs"), it.optLong("updatedAt")) } }.sortedByDescending { it.updatedAt }.take(10)
             showResumePrompt = ctx.getSharedPreferences("cm_audiobooks", 0).getBoolean("sleep_expired", false)
         } catch (_: Exception) { }
+    }
+
+    LaunchedEffect(audiobookController, audiobookTracks) {
+        val player = audiobookController ?: return@LaunchedEffect
+        while (true) {
+            val mediaId = player.currentMediaItem?.mediaId
+            val track = audiobookTracks.firstOrNull { it.id == mediaId }
+            if (track != null && player.currentPosition >= 0L) {
+                val bookKey = audiobookBookKey(track)
+                val volumeKey = audiobookVolumeKey(track)
+                val updated = AudiobookResume(bookKey, track.id, volumeKey, player.currentPosition, System.currentTimeMillis())
+                audiobookRecent = (listOf(updated) + audiobookRecent.filterNot { it.bookKey == bookKey }).take(10)
+                val json = JSONArray()
+                audiobookRecent.forEach { item -> json.put(org.json.JSONObject().put("bookKey", item.bookKey).put("trackId", item.trackId).put("volumeKey", item.volumeKey).put("positionMs", item.positionMs).put("updatedAt", item.updatedAt)) }
+                ctx.getSharedPreferences("cm_audiobooks", 0).edit().putString("recent_books", json.toString()).apply()
+            }
+            delay(2000)
+        }
     }
 
     LaunchedEffect(audiobookBusy) {
@@ -415,6 +442,27 @@ fun PlayerScreen() {
         val media = tracks.map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(album).build()).build() }
         player.setMediaItems(media, start, 0); player.prepare(); player.play(); recordRecentArtist(artist); current = selectedTrack.name.substringAfterLast(" · ")
     }
+    fun audiobookParts(track: CloudTrack): List<String> {
+        val folders = track.name.substringBeforeLast(" · ").split("/").filter { it.isNotBlank() }
+        return if (folders.size >= 3) folders.drop(1) else folders
+    }
+    fun audiobookBookKey(track: CloudTrack): String = audiobookParts(track).firstOrNull() ?: track.name.substringBeforeLast(" · ")
+    fun audiobookVolumeKey(track: CloudTrack): String = audiobookParts(track).take(2).joinToString("/").ifBlank { audiobookBookKey(track) }
+    fun playAudiobookVolume(bookKey: String, volumeKey: String, selectedTrackId: String, positionMs: Long = 0L) {
+        val group = audiobookTracks.filter { audiobookBookKey(it) == bookKey && audiobookVolumeKey(it) == volumeKey }.sortedBy { it.name.lowercase() }
+        if (group.isEmpty()) return
+        val start = group.indexOfFirst { it.id == selectedTrackId }.coerceAtLeast(0)
+        audiobookController?.let { p ->
+            val media = group.map { item -> MediaItem.Builder().setMediaId(item.id).setUri(Uri.parse(item.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).setAlbumTitle(volumeKey.substringAfterLast("/")).build()).build() }
+            p.setMediaItems(media, start, positionMs.coerceAtLeast(0L)); p.prepare(); p.play()
+        }
+    }
+    fun resumeAudiobook(bookKey: String) {
+        val saved = audiobookRecent.firstOrNull { it.bookKey == bookKey } ?: return
+        if (audiobookTracks.none { it.id == saved.trackId }) { selectedAudiobookAlbum = bookKey; selectedAudiobookVolume = saved.volumeKey; homeTab = 2; return }
+        playAudiobookVolume(saved.bookKey, saved.volumeKey, saved.trackId, saved.positionMs)
+    }
+
     fun playCloud(index: Int) {
         singleTrackDisplay = true
         val player = controller ?: run { status = "Player startet noch."; return }
