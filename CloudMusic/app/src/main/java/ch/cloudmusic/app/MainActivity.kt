@@ -436,6 +436,24 @@ fun PlayerScreen() {
         val media = tracks.map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(album).build()).build() }
         stopOtherPlayer(false); player.setMediaItems(media, start, 0); player.prepare(); player.play(); recordRecentArtist(artist); current = selectedTrack.name.substringAfterLast(" · ")
     }
+    fun playPlaylistTrack(playlistName: String, selectedTrackId: String) {
+        singleTrackDisplay = false
+        val tracks = playlists[playlistName].orEmpty().mapNotNull { id -> cloudTracks.firstOrNull { it.id == id } }
+        if (tracks.isEmpty()) { status = "Diese Playlist enthält keine verfügbaren Titel."; return }
+        val start = tracks.indexOfFirst { it.id == selectedTrackId }.coerceAtLeast(0)
+        val player = controller ?: run { status = "Player startet noch."; return }
+        val media = tracks.map { track ->
+            MediaItem.Builder().setMediaId(track.id).setUri(Uri.parse(track.streamUrl)).setMediaMetadata(
+                MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artistOf(track)).setAlbumTitle(albumOf(track)).build()
+            ).build()
+        }
+        stopOtherPlayer(false)
+        player.setMediaItems(media, start, 0)
+        player.prepare()
+        player.play()
+        current = tracks[start].name.substringAfterLast(" · ")
+        recordRecentArtist(artistOf(tracks[start]))
+    }
     fun audiobookParts(track: CloudTrack): List<String> {
         val folders = track.name.substringBeforeLast(" · ").split("/").filter { it.isNotBlank() }
         return if (folders.size >= 3) folders.drop(1) else folders
@@ -776,9 +794,9 @@ fun PlayerScreen() {
                         }
                     }
                     NavigationBar(containerColor = Color(0xFF171F1A), contentColor = Color.White) {
-                        NavigationBarItem(selected = homeTab == 0 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; selectedAudiobookAlbum = null; selectedAudiobookVolume = null; searchQuery = ""; homeTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Start") })
-                        NavigationBarItem(selected = homeTab == 1 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; homeTab = 1 }, icon = { Icon(Icons.Default.Search, null) }, label = { Text("Suchen") })
-                        NavigationBarItem(selected = homeTab == 2 && selectedArtist == null, onClick = { selectedArtist = null; selectedArtistAlbum = null; selectedAudiobookAlbum = null; selectedAudiobookVolume = null; searchQuery = ""; homeTab = 2 }, icon = { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Bibliothek") })
+                        NavigationBarItem(selected = homeTab == 0 && selectedArtist == null, onClick = { activePlaylist = null; playlistEditMode = false; selectedArtist = null; selectedArtistAlbum = null; selectedAudiobookAlbum = null; selectedAudiobookVolume = null; searchQuery = ""; homeTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Start") })
+                        NavigationBarItem(selected = homeTab == 1 && selectedArtist == null, onClick = { activePlaylist = null; playlistEditMode = false; selectedArtist = null; selectedArtistAlbum = null; homeTab = 1 }, icon = { Icon(Icons.Default.Search, null) }, label = { Text("Suchen") })
+                        NavigationBarItem(selected = homeTab == 2 && selectedArtist == null, onClick = { activePlaylist = null; playlistEditMode = false; selectedArtist = null; selectedArtistAlbum = null; selectedAudiobookAlbum = null; selectedAudiobookVolume = null; searchQuery = ""; homeTab = 2 }, icon = { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Bibliothek") })
                     }
                 }
             }
@@ -800,10 +818,10 @@ fun PlayerScreen() {
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(bottom = 14.dp).height(48.dp).background(Color(0xFF202923), RoundedCornerShape(16.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(Modifier.weight(1f).fillMaxHeight().clickable { audiobookMode = false; selectedArtist = null; selectedArtistAlbum = null; homeTab = 0 }, shape = RoundedCornerShape(12.dp), color = if (!audiobookMode) Color(0xFF1ED760) else Color.Transparent) {
+                    Surface(Modifier.weight(1f).fillMaxHeight().clickable { activePlaylist = null; playlistEditMode = false; audiobookMode = false; selectedArtist = null; selectedArtistAlbum = null; homeTab = 0 }, shape = RoundedCornerShape(12.dp), color = if (!audiobookMode) Color(0xFF1ED760) else Color.Transparent) {
                         Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text("♫  Musikplayer", color = if (!audiobookMode) Color(0xFF07140B) else Color.White) }
                     }
-                    Surface(Modifier.weight(1f).fillMaxHeight().clickable { audiobookMode = true; selectedArtist = null; selectedArtistAlbum = null; homeTab = 0 }, shape = RoundedCornerShape(12.dp), color = if (audiobookMode) Color(0xFF1ED760) else Color.Transparent) {
+                    Surface(Modifier.weight(1f).fillMaxHeight().clickable { activePlaylist = null; playlistEditMode = false; audiobookMode = true; selectedArtist = null; selectedArtistAlbum = null; homeTab = 0 }, shape = RoundedCornerShape(12.dp), color = if (audiobookMode) Color(0xFF1ED760) else Color.Transparent) {
                         Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text("▣  Hörbuchplayer", color = if (audiobookMode) Color(0xFF07140B) else Color.White) }
                     }
                 }
@@ -1032,7 +1050,7 @@ fun PlayerScreen() {
                                     val track = cloudTracks.firstOrNull { it.id == trackId }
                                     if (track != null) {
                                         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                            Column(Modifier.weight(1f).clickable { if (!playlistEditMode) playCloud(cloudTracks.indexOf(track)) }.padding(10.dp)) {
+                                            Column(Modifier.weight(1f).clickable { if (!playlistEditMode) playPlaylistTrack(playlist, track.id) }.padding(10.dp)) {
                                                 Text(track.name.substringAfterLast(" · "), color = Color.White)
                                                 Text(artistOf(track) + " · " + albumOf(track), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                                             }
