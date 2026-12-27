@@ -36,3 +36,5 @@ jobs:
 # Rebuild CloudMusic after OAuth token-exchange fix.
 
 # Rebuild after latest player UI polish.
+
+# Trigger build for OneDrive scan startup fix
