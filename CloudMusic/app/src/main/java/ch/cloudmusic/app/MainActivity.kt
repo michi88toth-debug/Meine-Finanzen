@@ -827,8 +827,19 @@ fun PlayerScreen() {
                             }
                             Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                 Box {
-                                    IconButton(onClick = { showRepeatOptions = true }) {
-                                        Icon(Icons.Default.Repeat, contentDescription = "Wiederholung einstellen", tint = if (repeatMode != 0) Color(0xFF1ED760) else Color.LightGray)
+                                    IconButton(onClick = {
+                                        val p = if (audiobookMode) audiobookController else controller
+                                        p?.let {
+                                            val nextMode = when (it.repeatMode) {
+                                                androidx.media3.common.Player.REPEAT_MODE_OFF -> androidx.media3.common.Player.REPEAT_MODE_ALL
+                                                androidx.media3.common.Player.REPEAT_MODE_ALL -> androidx.media3.common.Player.REPEAT_MODE_ONE
+                                                else -> androidx.media3.common.Player.REPEAT_MODE_OFF
+                                            }
+                                            it.repeatMode = nextMode
+                                            repeatMode = nextMode
+                                        }
+                                    }) {
+                                        Icon(Icons.Default.Repeat, contentDescription = "Wiederholung umschalten", tint = if (repeatMode != 0) Color(0xFF1ED760) else Color.LightGray)
                                     }
                                     if (repeatMode != 0) {
                                         Text(if (repeatMode == 1) "1" else "All", color = Color(0xFF1ED760), fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 3.dp, bottom = 3.dp))
@@ -839,8 +850,15 @@ fun PlayerScreen() {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Spacer(Modifier.weight(1f))
                             Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                IconButton(onClick = { (if (audiobookMode) audiobookController else controller)?.seekBack() }) {
-                                    Icon(Icons.Default.FastRewind, contentDescription = "15 Sekunden zurück", tint = Color.White, modifier = Modifier.size(27.dp))
+                                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                    IconButton(onClick = {
+                                        (if (audiobookMode) audiobookController else controller)?.let { p ->
+                                            p.seekTo((p.currentPosition - 15_000L).coerceAtLeast(0L))
+                                        }
+                                    }) {
+                                        Icon(Icons.Default.FastRewind, contentDescription = "15 Sekunden zurück", tint = Color.White, modifier = Modifier.size(27.dp))
+                                    }
+                                    Text("15 sec", color = Color.LightGray, fontSize = 9.sp)
                                 }
                             }
                             Box(Modifier.weight(1.2f), contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -849,8 +867,16 @@ fun PlayerScreen() {
                                 }
                             }
                             Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                IconButton(onClick = { (if (audiobookMode) audiobookController else controller)?.seekForward() }) {
-                                    Icon(Icons.Default.FastForward, contentDescription = "15 Sekunden vor", tint = Color.White, modifier = Modifier.size(27.dp))
+                                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                    IconButton(onClick = {
+                                        (if (audiobookMode) audiobookController else controller)?.let { p ->
+                                            val end = p.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+                                            p.seekTo((p.currentPosition + 15_000L).coerceAtMost(end))
+                                        }
+                                    }) {
+                                        Icon(Icons.Default.FastForward, contentDescription = "15 Sekunden vor", tint = Color.White, modifier = Modifier.size(27.dp))
+                                    }
+                                    Text("15 sec", color = Color.LightGray, fontSize = 9.sp)
                                 }
                             }
                             Spacer(Modifier.weight(1f))
