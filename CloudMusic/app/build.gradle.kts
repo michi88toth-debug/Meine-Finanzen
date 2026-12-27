@@ -12,5 +12,6 @@ dependencies {
  implementation("com.squareup.okhttp3:okhttp:4.12.0")
  implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
  implementation("com.google.guava:guava:33.3.1-android")
+ implementation("com.mpatric:mp3agic:0.9.1")
  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }
