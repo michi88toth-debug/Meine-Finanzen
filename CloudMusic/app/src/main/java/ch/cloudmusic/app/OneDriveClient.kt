@@ -74,7 +74,7 @@ class OneDriveClient(private val context: Context) {
             val returnedState = params["state"].orEmpty()
             val error = params["error_description"] ?: params["error"]
             val body = if (code.isNotBlank()) "CloudMusic: Anmeldung erhalten. Du kannst zu CloudMusic zurückkehren." else "Anmeldung fehlgeschlagen: ${error ?: "Kein Anmeldecode erhalten."}"
-            val bytes = "<html><meta charset='utf-8'><body style='font-family:sans-serif;padding:30px'><h2>$body</h2><p>Dieses Fenster kann geschlossen werden.</p></body></html>".toByteArray()
+            val bytes = """<html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-family:sans-serif;padding:30px"><h2>$body</h2><p>CloudMusic wird geöffnet …</p><p><a href="intent://oauth#Intent;scheme=cloudmusic;package=ch.cloudmusic.app;end">Zurück zu CloudMusic</a></p><script>setTimeout(function(){ window.location.href="intent://oauth#Intent;scheme=cloudmusic;package=ch.cloudmusic.app;end"; },700);</script></body></html>""".toByteArray()
             socket.getOutputStream().apply {
                 write("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())
                 write(bytes); flush()
