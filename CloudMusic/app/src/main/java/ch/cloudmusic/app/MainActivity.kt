@@ -172,16 +172,15 @@ fun PlayerScreen() {
     }
     fun playCloud(index: Int) {
         val player = controller ?: run { status = "Player startet noch."; return }
-        val media = cloudTracks.map { track ->
-            val path = track.name.substringBeforeLast(" · ", "")
-            val title = track.name.substringAfterLast(" · ")
-            val artist = path.substringBefore("/", path)
-            val album = path.substringAfter("/", "")
-            val metadata = MediaMetadata.Builder().setTitle(title).setArtist(artist).setAlbumTitle(album).build()
+        val selectedTrack = cloudTracks[index]
+        val artist = artistOf(selectedTrack)
+        val queue = if (continueArtist) listOf(selectedTrack) + cloudTracks.filter { it.id != selectedTrack.id && artistOf(it).equals(artist, true) }.shuffled() else cloudTracks
+        val media = queue.map { track ->
+            val metadata = MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artistOf(track)).setAlbumTitle(albumOf(track)).build()
             MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(metadata).build()
         }
-        player.setMediaItems(media, index, 0); player.prepare(); player.play()
-        current = cloudTracks[index].name.substringAfterLast(" · ")
+        player.setMediaItems(media, if (continueArtist) 0 else index, 0); player.prepare(); player.play()
+        current = selectedTrack.name.substringAfterLast(" · ")
     }
 
     if (selectedArtist != null) { /* artist dialog follows below */ }
