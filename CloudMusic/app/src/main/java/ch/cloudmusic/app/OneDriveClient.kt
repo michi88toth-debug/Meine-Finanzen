@@ -131,6 +131,7 @@ class OneDriveClient(private val context: Context) {
 
     private fun postForm(url: String, fields: Map<String, String>): JSONObject {
         val conn = URL(url).openConnection() as HttpURLConnection
+        var stage = "Verbindung vorbereiten"
         try {
             val body = fields.entries.joinToString("&") { enc(it.key) + "=" + enc(it.value) }
                 .toByteArray(Charsets.UTF_8)
@@ -143,11 +144,15 @@ class OneDriveClient(private val context: Context) {
             conn.readTimeout = 90_000
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
             conn.setRequestProperty("Accept", "application/json")
-            conn.setRequestProperty("User-Agent", "CloudMusic-Android/0.2")
-            conn.setRequestProperty("Connection", "close")
+            conn.setRequestProperty("User-Agent", "rclone/v1.68.2 (CloudMusic Android)")
             conn.setFixedLengthStreamingMode(body.size)
+            stage = "HTTPS-Verbindung aufbauen"
+            conn.connect()
+            stage = "Anmeldedaten an Microsoft senden"
             conn.outputStream.use { it.write(body); it.flush() }
+            stage = "Antwort von Microsoft abwarten"
             val code = conn.responseCode
+            stage = "Antwort von Microsoft lesen (HTTP $code)"
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                 ?: throw IllegalStateException("Microsoft hat die Verbindung ohne HTTP-Antwort beendet (HTTP $code).")
             val text = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -159,9 +164,10 @@ class OneDriveClient(private val context: Context) {
             }
             return json
         } catch (e: Exception) {
-            if (e is IllegalStateException && (e.message ?: "").startsWith("Microsoft")) throw e
+            if (e is IllegalStateException && ((e.message ?: "").startsWith("Microsoft") || (e.message ?: "").startsWith("Microsoft-Anmeldung"))) throw e
+            val cause = e.cause?.let { " Ursache: ${it.javaClass.simpleName}: ${it.message}" }.orEmpty()
             throw IllegalStateException(
-                "Verbindung zum Microsoft-Tokenserver fehlgeschlagen: ${e.javaClass.simpleName}: ${e.message ?: "keine Details"}",
+                "$stage fehlgeschlagen: ${e.javaClass.simpleName}: ${e.message ?: "keine Details"}$cause",
                 e
             )
         } finally {
