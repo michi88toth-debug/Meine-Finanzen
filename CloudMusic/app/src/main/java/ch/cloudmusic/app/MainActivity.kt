@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -96,10 +97,12 @@ fun PlayerScreen() {
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var busy by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var searchType by remember { mutableStateOf("Titel") }
     var isPlaying by remember { mutableStateOf(false) }
     var shuffleEnabled by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableIntStateOf(0) }
     var selectedArtist by remember { mutableStateOf<String?>(null) }
+    var selectedArtistAlbum by remember { mutableStateOf<String?>(null) }
     var showArtistAlbums by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var continueArtist by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getBoolean("continue_artist", false)) }
@@ -107,7 +110,7 @@ fun PlayerScreen() {
     var favoriteArtists by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getStringSet("favorite_artists", emptySet()).orEmpty()) }
     var recentTracks by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getStringSet("recent_tracks", emptySet()).orEmpty().toList()) }
     var recentArtists by remember { mutableStateOf(runCatching { val a = JSONArray(ctx.getSharedPreferences("cm_settings", 0).getString("recent_artists", "[]")); (0 until a.length()).map { a.getString(it) } }.getOrDefault(emptyList())) }
-    var homeTab by remember { mutableIntStateOf(ctx.getSharedPreferences("cm_settings", 0).getInt(if (ctx.getSharedPreferences("cm_settings", 0).getBoolean("last_audiobook_mode", false)) "last_audiobook_tab" else "last_music_tab", 0)) }
+    var homeTab by remember { mutableIntStateOf(0) }
     var showExpandedPlayer by remember { mutableStateOf(false) }
     var audiobookTracks by remember { mutableStateOf(listOf<CloudTrack>()) }
     var audiobookBusy by remember { mutableStateOf(false) }
@@ -122,6 +125,7 @@ fun PlayerScreen() {
     var selectedAudiobookAlbum by remember { mutableStateOf<String?>(null) }
     var scanNotice by remember { mutableStateOf<String?>(null) }
     var playlists by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
+    var selectedTrackForPlaylist by remember { mutableStateOf<CloudTrack?>(null) }
     var selectedTrackIds by remember { mutableStateOf(setOf<String>()) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
@@ -381,12 +385,12 @@ fun PlayerScreen() {
         val media = matches.map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(albumOf(track)).build()).build() }
         player.setMediaItems(media); player.prepare(); player.play(); recordRecentArtist(artist); current = "Zufallswiedergabe · " + artist; selectedArtist = null
     }
-    fun playArtistAlbum(artist: String, album: String) {
-        val selected = cloudTracks.filter { artistOf(it).equals(artist, true) && albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
-        val rest = if (continueArtist) cloudTracks.filter { artistOf(it).equals(artist, true) && !albumOf(it).equals(album, true) }.shuffled() else emptyList()
+    fun playArtistAlbumTrack(artist: String, album: String, selectedTrack: CloudTrack) {
+        val tracks = cloudTracks.filter { artistOf(it).equals(artist, true) && albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
+        val start = tracks.indexOfFirst { it.id == selectedTrack.id }.coerceAtLeast(0)
         val player = controller ?: return
-        val media = (selected + rest).map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(albumOf(track)).build()).build() }
-        player.setMediaItems(media); player.prepare(); player.play(); recordRecentArtist(artist); current = album; selectedArtist = null; showArtistAlbums = false
+        val media = tracks.map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(album).build()).build() }
+        player.setMediaItems(media, start, 0); player.prepare(); player.play(); recordRecentArtist(artist); current = selectedTrack.name.substringAfterLast(" · ")
     }
     fun playCloud(index: Int) {
         val player = controller ?: run { status = "Player startet noch."; return }
