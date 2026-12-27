@@ -105,6 +105,9 @@ fun PlayerScreen() {
     var busy by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var searchType by remember { mutableStateOf("Titel") }
+    var audiobookSearchType by remember { mutableStateOf("Buchtitel") }
+    var playerPositionMs by remember { mutableLongStateOf(0L) }
+    var playerDurationMs by remember { mutableLongStateOf(0L) }
     var isPlaying by remember { mutableStateOf(false) }
     var shuffleEnabled by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableIntStateOf(0) }
@@ -349,7 +352,9 @@ fun PlayerScreen() {
                 isPlaying = it.isPlaying
                 shuffleEnabled = it.shuffleModeEnabled
                 repeatMode = it.repeatMode
-            }
+                playerPositionMs = it.currentPosition.coerceAtLeast(0L)
+                playerDurationMs = it.duration.takeIf { duration -> duration > 0L } ?: 0L
+            } ?: run { playerPositionMs = 0L; playerDurationMs = 0L }
             delay(300)
         }
     }
@@ -435,6 +440,7 @@ fun PlayerScreen() {
         val folders = track.name.substringBeforeLast(" · ").split("/").filter { it.isNotBlank() }
         return if (folders.size >= 3) folders.drop(1) else folders
     }
+    fun audiobookAuthor(track: CloudTrack): String = track.name.substringBeforeLast(" · ").split("/").filter { it.isNotBlank() }.firstOrNull().orEmpty()
     fun audiobookBookKey(track: CloudTrack): String = audiobookParts(track).firstOrNull() ?: track.name.substringBeforeLast(" · ")
     fun audiobookVolumeKey(track: CloudTrack): String = audiobookParts(track).take(2).joinToString("/").ifBlank { audiobookBookKey(track) }
     fun playAudiobookVolume(bookKey: String, volumeKey: String, selectedTrackId: String, positionMs: Long = 0L) {
@@ -909,19 +915,23 @@ fun PlayerScreen() {
                     1 -> {
                         Column(Modifier.weight(1f).fillMaxWidth()) {
                             OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(18.dp), placeholder = { Text(if (audiobookMode) "Hörbuch suchen" else "Suchen …") }, leadingIcon = { Icon(Icons.Default.Search, null) })
-                            if (!audiobookMode) {
-                                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("Künstler", "Album", "Titel").forEach { type ->
-                                        Surface(Modifier.weight(1f).height(38.dp).clickable { searchType = type }, shape = RoundedCornerShape(12.dp), color = if (searchType == type) Color(0xFF1ED760) else Color(0xFF202923)) {
-                                            Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(type, color = if (searchType == type) Color(0xFF07140B) else Color.White) }
-                                        }
+                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                (if (audiobookMode) listOf("Buchtitel", "Autor") else listOf("Künstler", "Album", "Titel")).forEach { type ->
+                                    val selected = if (audiobookMode) audiobookSearchType == type else searchType == type
+                                    Surface(Modifier.weight(1f).height(38.dp).clickable {
+                                        if (audiobookMode) audiobookSearchType = type else searchType = type
+                                    }, shape = RoundedCornerShape(12.dp), color = if (selected) Color(0xFF1ED760) else Color(0xFF202923)) {
+                                        Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(type, color = if (selected) Color(0xFF07140B) else Color.White) }
                                     }
                                 }
                             }
                             LazyColumn(Modifier.weight(1f)) {
                                 if (searchQuery.isNotBlank()) {
                                     if (audiobookMode) {
-                                        val filtered = audiobookTracks.filter { it.name.contains(searchQuery, true) }
+                                        val filtered = audiobookTracks.filter { track ->
+                                            if (audiobookSearchType == "Autor") audiobookAuthor(track).contains(searchQuery, true)
+                                            else audiobookBookKey(track).contains(searchQuery, true)
+                                        }
                                         itemsIndexed(filtered) { _, track ->
                                             Row(Modifier.fillMaxWidth().clickable {
                                                 val group = filtered.filter { it.name.substringBeforeLast(" · ") == track.name.substringBeforeLast(" · ") }
@@ -930,7 +940,13 @@ fun PlayerScreen() {
                                                     val media = group.map { item -> MediaItem.Builder().setMediaId(item.id).setUri(Uri.parse(item.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).build()).build() }
                                                     stopOtherPlayer(true); p.setMediaItems(media, pos.coerceAtLeast(0), 0); p.prepare(); p.play()
                                                 }
-                                            }.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(track.name.substringAfterLast(" · "), color = Color.White) }
+                                            }.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp))
+                                                Column {
+                                                    Text(audiobookBookKey(track), color = Color.White)
+                                                    Text(if (audiobookSearchType == "Autor") audiobookAuthor(track) else audiobookVolumeKey(track).substringAfter("/", audiobookVolumeKey(track)), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                                }
+                                            }
                                         }
                                     } else when (searchType) {
                                         "Künstler" -> {
@@ -1145,6 +1161,23 @@ fun PlayerScreen() {
                         val queueIndices = if (!audiobookMode && singleTrackDisplay) listOf(queuePlayer?.currentMediaItemIndex ?: 0) else (0 until queueCount).toList()
                         Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text(formatPlaybackTime(playerPositionMs), color = Color.LightGray, fontSize = 12.sp)
+                            Spacer(Modifier.width(10.dp))
+                            Slider(
+                                value = if (playerDurationMs > 0L) playerPositionMs.coerceIn(0L, playerDurationMs).toFloat() else 0f,
+                                onValueChange = { value ->
+                                    playerPositionMs = value.toLong()
+                                    (if (audiobookMode) audiobookController else controller)?.seekTo(value.toLong())
+                                },
+                                valueRange = 0f..(playerDurationMs.coerceAtLeast(1L).toFloat()),
+                                enabled = playerDurationMs > 0L,
+                                modifier = Modifier.weight(1f),
+                                colors = SliderDefaults.colors(thumbColor = Color(0xFF1ED760), activeTrackColor = Color(0xFF1ED760), inactiveTrackColor = Color(0xFF46534A))
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(formatPlaybackTime(playerDurationMs), color = Color.LightGray, fontSize = 12.sp)
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                 IconButton(onClick = { val p = if (audiobookMode) audiobookController else controller; p?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled; shuffleEnabled = it.shuffleModeEnabled } }) {
                                     Icon(Icons.Default.Shuffle, null, tint = if (shuffleEnabled) Color(0xFF1ED760) else Color.LightGray)
@@ -1259,6 +1292,16 @@ fun PlayerScreen() {
     }
 }
 
+
+fun formatPlaybackTime(milliseconds: Long): String {
+    if (milliseconds <= 0L) return "0:00"
+    val totalSeconds = milliseconds / 1000L
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds % 3600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, seconds)
+    else "%d:%02d".format(minutes, seconds)
+}
 
 @Composable
 fun CrashReportScreen(crashText: String) {
