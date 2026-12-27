@@ -34,3 +34,5 @@ jobs:
           if-no-files-found: error
 
 # Rebuild CloudMusic after OAuth token-exchange fix.
+
+# Rebuild after latest player UI polish.
