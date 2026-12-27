@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Album
@@ -110,6 +111,7 @@ fun PlayerScreen() {
     var audiobookController by remember { mutableStateOf<MediaController?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
+    var showRepeatOptions by remember { mutableStateOf(false) }
     var sleepMinutes by remember { mutableIntStateOf(45) }
     var rewindMinutes by remember { mutableIntStateOf(5) }
     var showResumePrompt by remember { mutableStateOf(false) }
@@ -439,6 +441,38 @@ fun PlayerScreen() {
     if (scanNotice != null) {
         AlertDialog(onDismissRequest = { scanNotice = null }, title = { Text(if (scanNotice!!.contains("fehlgeschlagen")) "Import fehlgeschlagen" else "Import abgeschlossen") }, text = { Text(scanNotice!!) }, confirmButton = { TextButton(onClick = { scanNotice = null }) { Text("OK") } })
     }
+    if (showRepeatOptions) {
+        val activePlayer = if (audiobookMode) audiobookController else controller
+        AlertDialog(
+            onDismissRequest = { showRepeatOptions = false },
+            title = { Text("Wiederholung") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Aktuell: " + when (repeatMode) {
+                        1 -> "Nur diesen Titel wiederholen"
+                        2 -> "Alle Titel wiederholen"
+                        else -> "Aus"
+                    }, color = Color.LightGray)
+                    TextButton(onClick = {
+                        activePlayer?.repeatMode = 2
+                        repeatMode = 2
+                        showRepeatOptions = false
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Alle Titel wiederholen", color = Color(0xFF1ED760)) }
+                    TextButton(onClick = {
+                        activePlayer?.repeatMode = 1
+                        repeatMode = 1
+                        showRepeatOptions = false
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Nur diesen Titel wiederholen", color = Color(0xFF1ED760)) }
+                    TextButton(onClick = {
+                        activePlayer?.repeatMode = 0
+                        repeatMode = 0
+                        showRepeatOptions = false
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Wiederholung ausschalten", color = Color.White) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showRepeatOptions = false }) { Text("Schliessen") } }
+        )
+    }
     if (showSleepTimer) {
         AlertDialog(
             onDismissRequest = { showSleepTimer = false },
@@ -759,14 +793,21 @@ fun PlayerScreen() {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             IconButton(onClick = { val p = if (audiobookMode) audiobookController else controller; p?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled; shuffleEnabled = it.shuffleModeEnabled } }) { Icon(Icons.Default.Shuffle, null, tint = if (shuffleEnabled) Color(0xFF1ED760) else Color.LightGray) }
                             IconButton(onClick = { if (audiobookMode) audiobookController?.seekToPrevious() else controller?.seekToPrevious() }) { Icon(Icons.Default.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(34.dp)) }
-                            FilledIconButton(onClick = { if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else it.play() } else controller?.let { if (it.isPlaying) it.pause() else it.play() } }, modifier = Modifier.size(72.dp), shape = CircleShape) {
-                                Icon(if ((if (audiobookMode) audiobookController?.isPlaying else isPlaying) == true) Icons.Default.Pause else Icons.Default.PlayArrow, null, modifier = Modifier.size(38.dp))
+                            FilledIconButton(onClick = { if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else it.play() } else controller?.let { if (it.isPlaying) it.pause() else it.play() } }, modifier = Modifier.size(72.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) {
+                                Icon(if ((if (audiobookMode) audiobookController?.isPlaying else isPlaying) == true) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color(0xFF07140B), modifier = Modifier.size(38.dp))
                             }
                             IconButton(onClick = { if (audiobookMode) audiobookController?.seekToNext() else controller?.seekToNext() }) { Icon(Icons.Default.SkipNext, null, tint = Color.White, modifier = Modifier.size(34.dp)) }
-                            IconButton(onClick = { val p = if (audiobookMode) audiobookController else controller; p?.let { it.repeatMode = (it.repeatMode + 1) % 3; repeatMode = it.repeatMode } }) { Icon(Icons.Default.Repeat, null, tint = if (repeatMode != 0) Color(0xFF1ED760) else Color.LightGray) }
+                            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                IconButton(onClick = { showRepeatOptions = true }) {
+                                    Icon(Icons.Default.Repeat, contentDescription = "Wiederholung einstellen", tint = if (repeatMode != 0) Color(0xFF1ED760) else Color.LightGray)
+                                }
+                                IconButton(onClick = { showSleepTimer = true }) {
+                                    Icon(Icons.Default.AccessTime, contentDescription = "Sleeptimer", tint = Color.White)
+                                }
+                            }
                         }
                     }
-                    Button(onClick = { showSleepTimer = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) { Text("Sleeptimer einstellen") }
+                    Spacer(Modifier.height(4.dp))
                 }
             }
         }
