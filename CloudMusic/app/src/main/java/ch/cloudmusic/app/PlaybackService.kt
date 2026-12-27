@@ -11,6 +11,10 @@ import android.os.IBinder
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.net.Uri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -25,6 +29,51 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
+
+private class PersistentPlayerState(context: android.content.Context, prefsName: String, private val player: ExoPlayer) {
+    private val prefs = context.getSharedPreferences(prefsName, android.content.Context.MODE_PRIVATE)
+    private val handler = Handler(Looper.getMainLooper())
+    private val task = object : Runnable { override fun run() { save(); handler.postDelayed(this, 1000L) } }
+    init {
+        restore()
+        player.addListener(object : Player.Listener { override fun onEvents(player: Player, events: Player.Events) { save() } })
+        handler.post(task)
+    }
+    private fun save() {
+        if (player.mediaItemCount <= 0) return
+        try {
+            val queue = JSONArray()
+            for (i in 0 until player.mediaItemCount) {
+                val item = player.getMediaItemAt(i)
+                val uri = item.localConfiguration?.uri ?: continue
+                val m = item.mediaMetadata
+                queue.put(JSONObject().put("id", item.mediaId).put("uri", uri.toString()).put("title", m.title?.toString() ?: "").put("artist", m.artist?.toString() ?: "").put("album", m.albumTitle?.toString() ?: ""))
+            }
+            prefs.edit().putString("saved_queue", queue.toString()).putInt("saved_index", player.currentMediaItemIndex.coerceAtLeast(0)).putLong("saved_position", player.currentPosition.coerceAtLeast(0L)).putBoolean("saved_shuffle", player.shuffleModeEnabled).putInt("saved_repeat", player.repeatMode).apply()
+        } catch (_: Exception) { }
+    }
+    private fun restore() {
+        if (player.mediaItemCount > 0) return
+        try {
+            val queue = JSONArray(prefs.getString("saved_queue", "[]") ?: "[]")
+            if (queue.length() == 0) return
+            val items = (0 until queue.length()).mapNotNull { i ->
+                val item = queue.getJSONObject(i)
+                val rawUri = item.optString("uri").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val metadata = MediaMetadata.Builder().setTitle(item.optString("title")).setArtist(item.optString("artist")).setAlbumTitle(item.optString("album")).build()
+                MediaItem.Builder().setMediaId(item.optString("id")).setUri(Uri.parse(rawUri)).setMediaMetadata(metadata).build()
+            }
+            if (items.isEmpty()) return
+            val index = prefs.getInt("saved_index", 0).coerceIn(0, items.lastIndex)
+            player.setMediaItems(items, index, prefs.getLong("saved_position", 0L).coerceAtLeast(0L))
+            player.shuffleModeEnabled = prefs.getBoolean("saved_shuffle", false)
+            player.repeatMode = prefs.getInt("saved_repeat", Player.REPEAT_MODE_OFF)
+            player.prepare(); player.pause()
+        } catch (_: Exception) { }
+    }
+    fun release() { save(); handler.removeCallbacks(task) }
+}
+
 class PlaybackService : MediaLibraryService() {
     companion object {
         const val ACTION_START_TIMER = "ch.cloudmusic.app.AUDIOBOOK_SLEEP_START"
@@ -33,6 +82,7 @@ class PlaybackService : MediaLibraryService() {
     }
     private var player: ExoPlayer? = null
     private var session: MediaLibrarySession? = null
+    private var persistentState: PersistentPlayerState? = null
     private val timerHandler = Handler(Looper.getMainLooper())
     private val timerTask = Runnable {
         player?.pause()
@@ -49,6 +99,7 @@ class PlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         player = p
+        persistentState = PersistentPlayerState(this, "cm_music_player_state", p)
         session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {})
             .setId("cloudmusic_music_session").build()
     }
@@ -73,6 +124,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
     override fun onDestroy() {
         timerHandler.removeCallbacks(timerTask)
+        persistentState?.release(); persistentState = null
         session?.release(); player?.release(); session = null; player = null
         super.onDestroy()
     }
@@ -197,6 +249,7 @@ class AudiobookPlaybackService : MediaLibraryService() {
     }
     private var player: ExoPlayer? = null
     private var session: MediaLibrarySession? = null
+    private var persistentState: PersistentPlayerState? = null
     private val handler = Handler(Looper.getMainLooper())
     private val timerTask = Runnable {
         player?.pause()
@@ -214,6 +267,7 @@ class AudiobookPlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         player = p
+        persistentState = PersistentPlayerState(this, "cm_audiobook_player_state", p)
         session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {})
             .setId("cloudmusic_audiobook_session").build()
     }
@@ -238,6 +292,7 @@ class AudiobookPlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
     override fun onDestroy() {
         handler.removeCallbacks(timerTask)
+        persistentState?.release(); persistentState = null
         session?.release(); player?.release(); session = null; player = null
         super.onDestroy()
     }
