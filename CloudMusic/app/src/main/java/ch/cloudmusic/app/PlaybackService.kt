@@ -24,8 +24,18 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class PlaybackService : MediaLibraryService() {
+    companion object {
+        private const val ACTION_START_TIMER = "ch.cloudmusic.app.AUDIOBOOK_SLEEP_START"
+        private const val ACTION_CANCEL_TIMER = "ch.cloudmusic.app.AUDIOBOOK_SLEEP_CANCEL"
+        private const val EXTRA_MINUTES = "minutes"
+    }
     private var player: ExoPlayer? = null
     private var session: MediaLibrarySession? = null
+    private val timerHandler = Handler(Looper.getMainLooper())
+    private val timerTask = Runnable {
+        player?.pause()
+        getSharedPreferences("cm_sleep", MODE_PRIVATE).edit().putBoolean("sleep_expired", true).apply()
+    }
     override fun onCreate() {
         super.onCreate()
         val p = ExoPlayer.Builder(this).build()
@@ -33,8 +43,27 @@ class PlaybackService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {})
             .setId("cloudmusic_music_session").build()
     }
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_START_TIMER -> {
+                timerHandler.removeCallbacks(timerTask)
+                val minutes = intent.getIntExtra(EXTRA_MINUTES, 30).coerceIn(1, 720)
+                getSharedPreferences("cm_sleep", MODE_PRIVATE).edit()
+                    .putBoolean("sleep_expired", false)
+                    .putLong("sleep_deadline", System.currentTimeMillis() + minutes * 60_000L).apply()
+                timerHandler.postDelayed(timerTask, minutes * 60_000L)
+            }
+            ACTION_CANCEL_TIMER -> {
+                timerHandler.removeCallbacks(timerTask)
+                getSharedPreferences("cm_sleep", MODE_PRIVATE).edit()
+                    .putLong("sleep_deadline", 0L).putBoolean("sleep_expired", false).apply()
+            }
+        }
+        return START_NOT_STICKY
+    }
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
     override fun onDestroy() {
+        timerHandler.removeCallbacks(timerTask)
         session?.release(); player?.release(); session = null; player = null
         super.onDestroy()
     }
