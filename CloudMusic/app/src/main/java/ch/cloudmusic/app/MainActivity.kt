@@ -184,7 +184,29 @@ fun PlayerScreen() {
         current = cloudTracks[index].name.substringAfterLast(" · ")
     }
 
+    if (selectedArtist != null) { /* artist dialog follows below */ }
     if (showSettings) AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Einstellungen") }, text = { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Column(Modifier.weight(1f)) { Text("Interpret weiterspielen"); Text("Nach Album oder Titel weitere Songs dieses Interpreten zufällig abspielen.", style = MaterialTheme.typography.bodySmall, color = Color.Gray) }; Switch(checked = continueArtist, onCheckedChange = { continueArtist = it; ctx.getSharedPreferences("cm_settings", 0).edit().putBoolean("continue_artist", it).apply() }) } }, confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Fertig") } })
+    if (selectedArtist != null) {
+        val artist = selectedArtist!!
+        val albums = cloudTracks.filter { artistOf(it).equals(artist, true) }.map { albumOf(it) }.distinct().sortedBy { it.lowercase() }
+        AlertDialog(onDismissRequest = { selectedArtist = null; showArtistAlbums = false }, title = { Text(artist) }, text = {
+            Column {
+                if (!showArtistAlbums) {
+                    Text(cloudTracks.count { artistOf(it).equals(artist, true) }.toString() + " Titel · " + albums.size + " Alben", color = Color.Gray)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = { playArtistRandom(artist) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Shuffle, null); Text("  Alle Titel zufällig abspielen") }
+                    OutlinedButton(onClick = { showArtistAlbums = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Album, null); Text("  Diskographie anzeigen") }
+                } else {
+                    TextButton(onClick = { showArtistAlbums = false }) { Text("← Zurück") }
+                    LazyColumn(Modifier.heightIn(max = 350.dp)) {
+                        itemsIndexed(albums) { _, album ->
+                            Row(Modifier.fillMaxWidth().clickable { playArtistAlbum(artist, album) }.padding(12.dp)) { Icon(Icons.Default.Album, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(10.dp)); Text(album, color = Color.White) }
+                        }
+                    }
+                }
+            }
+        }, confirmButton = { TextButton(onClick = { selectedArtist = null; showArtistAlbums = false }) { Text("Schliessen") } })
+    }
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF1ED760), background = Color(0xFF101411))) {
         if (folderDialog) {
             AlertDialog(
@@ -299,7 +321,12 @@ fun PlayerScreen() {
                         }
                     }
                 }
+                val matchingArtists = cloudTracks.map { artistOf(it) }.distinct().filter { searchQuery.isNotBlank() && it.contains(searchQuery, true) }.sorted()
                 LazyColumn(Modifier.weight(1f)) {
+                    if (matchingArtists.isNotEmpty()) {
+                        item { Text("INTERPRETEN", color = Color(0xFF1ED760), modifier = Modifier.padding(vertical = 8.dp)) }
+                        itemsIndexed(matchingArtists) { _, artist -> Row(Modifier.fillMaxWidth().clickable { selectedArtist = artist; showArtistAlbums = false }.padding(12.dp)) { Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(artist, color = Color.White) } }
+                    }
                     if (cloudTracks.isNotEmpty()) {
                         item { Text("ONEDRIVE · " + cloudTracks.size + " TITEL", color = Color(0xFF1ED760), modifier = Modifier.padding(vertical = 8.dp)) }
                         itemsIndexed(cloudTracks.filter { searchQuery.isBlank() || it.name.contains(searchQuery, ignoreCase = true) }) { _, track ->
