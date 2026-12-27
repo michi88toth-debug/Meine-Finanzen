@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.*
@@ -119,6 +120,7 @@ fun PlayerScreen() {
     var audiobookMode by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getBoolean("last_audiobook_mode", false)) }
     var favoriteArtists by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getStringSet("favorite_artists", emptySet()).orEmpty()) }
     var favoriteAlbums by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getStringSet("favorite_albums", emptySet()).orEmpty()) }
+    var favoriteAudiobooks by remember { mutableStateOf(ctx.getSharedPreferences("cm_audiobooks", 0).getStringSet("favorite_books", emptySet()).orEmpty()) }
     var recentTracks by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getStringSet("recent_tracks", emptySet()).orEmpty().toList()) }
     var recentArtists by remember { mutableStateOf(runCatching { val a = JSONArray(ctx.getSharedPreferences("cm_settings", 0).getString("recent_artists", "[]")); (0 until a.length()).map { a.getString(it) } }.getOrDefault(emptyList())) }
     var homeTab by remember { mutableIntStateOf(0) }
@@ -146,6 +148,7 @@ fun PlayerScreen() {
     var playlistName by remember { mutableStateOf("") }
     var activePlaylist by remember { mutableStateOf<String?>(null) }
     var showRenamePlaylist by remember { mutableStateOf(false) }
+    var playlistToDelete by remember { mutableStateOf<String?>(null) }
     var renamePlaylistName by remember { mutableStateOf("") }
     var playlistEditMode by remember { mutableStateOf(false) }
     var draftPlaylistIds by remember { mutableStateOf(listOf<String>()) }
@@ -251,7 +254,7 @@ fun PlayerScreen() {
             val finished = scanPrefs.getBoolean("finished", false)
             val scanStatus = scanPrefs.getString("status", null)
             if (running) observedRunning = true
-            if (!scanStatus.isNullOrBlank()) status = scanStatus
+            // Playergetrennter Scan-Status wird direkt aus den jeweiligen Einstellungen angezeigt.
             if (finished) {
                 try {
                     val json = ctx.openFileInput("cloudmusic_tracks.json").bufferedReader().use { it.readText() }
@@ -306,7 +309,7 @@ fun PlayerScreen() {
             val finished = scanPrefs.getBoolean("finished", false)
             val scanStatus = scanPrefs.getString("status", null)
             if (running) observedRunning = true
-            if (!scanStatus.isNullOrBlank()) status = scanStatus
+            // Playergetrennter Scan-Status wird direkt aus den jeweiligen Einstellungen angezeigt.
             if (finished) {
                 try {
                     val json = ctx.openFileInput("cloudmusic_audiobooks.json").bufferedReader().use { it.readText() }
@@ -554,6 +557,18 @@ fun PlayerScreen() {
                 selectedTrackIds = emptySet(); showCreatePlaylist = false; status = "Playlist «$name» erstellt."
             }
         }) { Text("Erstellen") } }, dismissButton = { TextButton(onClick = { showCreatePlaylist = false }) { Text("Abbrechen") } })
+    }
+    if (playlistToDelete != null) {
+        val deleting = playlistToDelete!!
+        AlertDialog(onDismissRequest = { playlistToDelete = null }, title = { Text("Playlist löschen?") }, text = { Text("«$deleting» wird dauerhaft aus deinen Playlists entfernt.") }, confirmButton = { TextButton(onClick = {
+            playlists = playlists - deleting
+            val arr = JSONArray()
+            playlists.forEach { (title, trackIds) -> val ids = JSONArray(); trackIds.forEach { ids.put(it) }; arr.put(org.json.JSONObject().put("name", title).put("ids", ids)) }
+            ctx.getSharedPreferences("cm_playlists", 0).edit().putString("items", arr.toString()).apply()
+            if (activePlaylist == deleting) { activePlaylist = null; playlistEditMode = false }
+            playlistToDelete = null
+            status = "Playlist gelöscht."
+        }) { Text("Löschen", color = Color(0xFFFF6B6B)) } }, dismissButton = { TextButton(onClick = { playlistToDelete = null }) { Text("Abbrechen") } })
     }
     if (showRenamePlaylist && activePlaylist != null) {
         AlertDialog(onDismissRequest = { showRenamePlaylist = false }, title = { Text("Playlist umbenennen") }, text = {
@@ -1094,6 +1109,7 @@ fun PlayerScreen() {
                                             Surface(Modifier.size(76.dp), color = Color(0xFF1B3028), shape = CircleShape) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Default.QueueMusic, null, tint = Color(0xFF1ED760), modifier = Modifier.size(30.dp)) } }
                                             Spacer(Modifier.height(5.dp))
                                             Text(name, color = Color.White, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall)
+                                            IconButton(onClick = { playlistToDelete = name }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Delete, "Playlist löschen", tint = Color(0xFFFF6B6B), modifier = Modifier.size(18.dp)) }
                                         }
                                     }
                                 }
@@ -1123,8 +1139,11 @@ fun PlayerScreen() {
                                 if (selectedAudiobookAlbum == null) {
                                     val books = audiobookTracks.map { audiobookBookKey(it) }.distinct().sortedBy { it.lowercase() }
                                     books.forEach { book ->
-                                        Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { selectedAudiobookAlbum = book; selectedAudiobookVolume = null }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
-                                            Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(book.substringAfterLast("/"), color = Color.White) }
+                                        Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp), color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
+                                            Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                Row(Modifier.weight(1f).clickable { selectedAudiobookAlbum = book; selectedAudiobookVolume = null }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(book.substringAfterLast("/"), color = Color.White) }
+                                                IconButton(onClick = { favoriteAudiobooks = if (favoriteAudiobooks.contains(book)) favoriteAudiobooks - book else favoriteAudiobooks + book; ctx.getSharedPreferences("cm_audiobooks", 0).edit().putStringSet("favorite_books", favoriteAudiobooks).apply() }) { Icon(if (favoriteAudiobooks.contains(book)) Icons.Default.Star else Icons.Default.StarBorder, "Hörbuchfavorit", tint = Color(0xFFFFD54F)) }
+                                            }
                                         }
                                     }
                                     if (books.isEmpty()) Text("Noch keine Hörbücher – verbinde OneDrive über das Menü.", color = Color.LightGray)
