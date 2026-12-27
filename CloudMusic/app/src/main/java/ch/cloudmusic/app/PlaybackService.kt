@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.media3.exoplayer.ExoPlayer
@@ -122,6 +124,53 @@ class LibraryScanService : Service() {
     override fun onDestroy() {
         jobScope.cancel()
         wakeLock?.let { if (it.isHeld) it.release() }
+        super.onDestroy()
+    }
+}
+
+class AudiobookPlaybackService : MediaLibraryService() {
+    companion object {
+        const val ACTION_START_TIMER = "ch.cloudmusic.app.AUDIOBOOK_SLEEP_START"
+        const val ACTION_CANCEL_TIMER = "ch.cloudmusic.app.AUDIOBOOK_SLEEP_CANCEL"
+        const val EXTRA_MINUTES = "minutes"
+        private const val PREFS = "cm_audiobooks"
+    }
+    private var player: ExoPlayer? = null
+    private var session: MediaLibrarySession? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val timerTask = Runnable {
+        player?.pause()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putBoolean("sleep_expired", true).apply()
+    }
+    override fun onCreate() {
+        super.onCreate()
+        val p = ExoPlayer.Builder(this).build()
+        player = p
+        session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {}).build()
+    }
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_START_TIMER -> {
+                handler.removeCallbacks(timerTask)
+                val minutes = intent.getIntExtra(EXTRA_MINUTES, 30).coerceIn(1, 720)
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean("sleep_expired", false)
+                    .putLong("sleep_deadline", System.currentTimeMillis() + minutes * 60_000L).apply()
+                handler.postDelayed(timerTask, minutes * 60_000L)
+            }
+            ACTION_CANCEL_TIMER -> {
+                handler.removeCallbacks(timerTask)
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putLong("sleep_deadline", 0L).putBoolean("sleep_expired", false).apply()
+            }
+        }
+        return START_NOT_STICKY
+    }
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
+    override fun onDestroy() {
+        handler.removeCallbacks(timerTask)
+        session?.release(); player?.release(); session = null; player = null
         super.onDestroy()
     }
 }
