@@ -112,7 +112,7 @@ class OneDriveClient(private val context: Context) {
         result.sortedBy { it.name.lowercase() }
     }
 
-    suspend fun loadTracks(folderId: String, folderName: String): List<CloudTrack> = withContext(Dispatchers.IO) {
+    suspend fun loadTracks(folderId: String, folderName: String, onProgress: (Int) -> Unit = {}): List<CloudTrack> = withContext(Dispatchers.IO) {
         val access = validAccessToken()
         val tracks = mutableListOf<CloudTrack>()
         val pending = ArrayDeque<Pair<String, String>>()
@@ -128,12 +128,14 @@ class OneDriveClient(private val context: Context) {
                     val item = values.getJSONObject(i)
                     val id = item.optString("id")
                     val name = item.optString("name")
+                    onProgress(tracks.size)
                     if (id.isBlank() || !seen.add(id)) continue
                     if (item.has("folder")) {
                         pending.add("https://graph.microsoft.com/v1.0/me/drive/items/$id/children?%24top=200" to "$folderPath/$name")
                     } else if (name.substringAfterLast('.', "").lowercase() in setOf("mp3","m4a","flac","ogg","wav","aac","opus","wma")) {
                         val stream = item.optString("@microsoft.graph.downloadUrl")
                         if (stream.isNotBlank()) tracks.add(CloudTrack(id, "$folderPath · $name", stream))
+                        onProgress(tracks.size)
                     }
                 }
                 next = page.optString("@odata.nextLink").takeIf { it.isNotBlank() && it != "null" }
