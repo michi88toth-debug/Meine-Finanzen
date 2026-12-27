@@ -404,12 +404,12 @@ fun PlayerScreen() {
         val player = controller ?: run { status = "Player startet noch."; return }
         val selectedTrack = cloudTracks[index]
         val artist = artistOf(selectedTrack)
-        val queue = if (continueArtist) listOf(selectedTrack) + cloudTracks.filter { it.id != selectedTrack.id && artistOf(it).equals(artist, true) }.shuffled() else cloudTracks
+        val queue = if (continueArtist) listOf(selectedTrack) + cloudTracks.filter { it.id != selectedTrack.id && artistOf(it).equals(artist, true) }.shuffled() else listOf(selectedTrack)
         val media = queue.map { track ->
             val metadata = MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artistOf(track)).setAlbumTitle(albumOf(track)).build()
             MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(metadata).build()
         }
-        player.setMediaItems(media, if (continueArtist) 0 else index, 0); player.prepare(); player.play()
+        player.setMediaItems(media, 0, 0); player.prepare(); player.play()
         current = selectedTrack.name.substringAfterLast(" · ")
         recordRecentArtist(artist)
         recentTracks = (listOf(selectedTrack.id) + recentTracks.filter { it != selectedTrack.id }).take(12)
@@ -990,12 +990,28 @@ fun PlayerScreen() {
                         IconButton(onClick = { showExpandedPlayer = false }) { Icon(Icons.Default.Close, contentDescription = "Schliessen", tint = Color.White) }
                     }
                     Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.weight(1f, fill = true), verticalArrangement = Arrangement.Center) {
-                        Surface(Modifier.fillMaxWidth().aspectRatio(1f).padding(18.dp), shape = RoundedCornerShape(28.dp), color = Color(0xFF1B3028)) {
+                        Surface(Modifier.size(118.dp).padding(6.dp), shape = RoundedCornerShape(24.dp), color = Color(0xFF1B3028)) {
                             Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = Color(0xFF1ED760), modifier = Modifier.size(110.dp)) }
                         }
                         Spacer(Modifier.height(18.dp))
                         Text(if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch" else current, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
-                        Spacer(Modifier.height(20.dp))
+                        val queuePlayer = if (audiobookMode) audiobookController else controller
+                        val queueCount = queuePlayer?.currentTimeline?.windowCount ?: 0
+                        if (queueCount > 0) {
+                            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 132.dp)) {
+                                itemsIndexed((0 until queueCount).toList()) { index, _ ->
+                                    val window = queuePlayer!!.currentTimeline.getWindow(index, androidx.media3.common.Timeline.Window())
+                                    val title = window.mediaItem.mediaMetadata.title?.toString() ?: "Titel ${index + 1}"
+                                    val selected = index == queuePlayer.currentMediaItemIndex
+                                    Row(Modifier.fillMaxWidth().clickable { queuePlayer.seekTo(index, 0L) }.background(if (selected) Color(0xFF203C2B) else Color.Transparent).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Icon(Icons.Default.MusicNote, null, tint = if (selected) Color(0xFF1ED760) else Color.LightGray, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(title, color = if (selected) Color(0xFF1ED760) else Color.White, maxLines = 1, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                 IconButton(onClick = { val p = if (audiobookMode) audiobookController else controller; p?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled; shuffleEnabled = it.shuffleModeEnabled } }) {
