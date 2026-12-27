@@ -46,6 +46,9 @@ fun PlayerScreen() {
     var songs by remember { mutableStateOf(listOf<Uri>()) }
     var names by remember { mutableStateOf(listOf<String>()) }
     var cloudTracks by remember { mutableStateOf(listOf<CloudTrack>()) }
+    var folders by remember { mutableStateOf(listOf<OneDriveClient.CloudFolder>()) }
+    var folderDialog by remember { mutableStateOf(false) }
+    var folderStack by remember { mutableStateOf(listOf<Pair<String?, String>>()) }
     var status by remember { mutableStateOf("Verbinde OneDrive oder öffne einzelne Musikdateien.") }
     var current by remember { mutableStateOf("Noch kein Song ausgewählt") }
     var controller by remember { mutableStateOf<MediaController?>(null) }
@@ -110,6 +113,59 @@ fun PlayerScreen() {
     }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF1ED760), background = Color(0xFF101411))) {
+        if (folderDialog) {
+            AlertDialog(
+                onDismissRequest = { folderDialog = false },
+                title = { Text(folderStack.lastOrNull()?.second ?: "OneDrive") },
+                text = {
+                    LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                        item {
+                            if (folderStack.size > 1) {
+                                Text("← Übergeordneter Ordner", modifier = Modifier.fillMaxWidth().clickable {
+                                    scope.launch {
+                                        busy = true
+                                        folderStack = folderStack.dropLast(1)
+                                        val parent = folderStack.last()
+                                        folders = oneDrive.listFolders(parent.first)
+                                        busy = false
+                                    }
+                                }.padding(12.dp))
+                            }
+                        }
+                        itemsIndexed(folders) { _, folder ->
+                            Text("📁  ${folder.name}", modifier = Modifier.fillMaxWidth().clickable {
+                                scope.launch {
+                                    busy = true
+                                    try {
+                                        folderStack = folderStack + (folder.id to folder.name)
+                                        folders = oneDrive.listFolders(folder.id)
+                                    } catch (e: Exception) { status = e.message ?: "Ordner konnten nicht geladen werden." }
+                                    finally { busy = false }
+                                }
+                            }.padding(12.dp))
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val selected = folderStack.lastOrNull()
+                        if (selected != null && selected.first != null) {
+                            folderDialog = false
+                            scope.launch {
+                                busy = true
+                                status = "Musik aus ${selected.second} wird geladen …"
+                                try {
+                                    cloudTracks = oneDrive.loadTracks(selected.first!!, selected.second)
+                                    status = "${cloudTracks.size} Titel aus ${selected.second} geladen."
+                                } catch (e: Exception) { status = e.message ?: "Musik konnte nicht geladen werden." }
+                                finally { busy = false }
+                            }
+                        } else { status = "Bitte zuerst einen Musikordner öffnen."; }
+                    }) { Text("Diesen Ordner auswählen") }
+                },
+                dismissButton = { TextButton(onClick = { folderDialog = false }) { Text("Abbrechen") } }
+            )
+        }
         Scaffold(containerColor = Color(0xFF101411)) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(18.dp)) {
                 Text("CloudMusic", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF1ED760))
@@ -125,9 +181,11 @@ fun PlayerScreen() {
                                     status = "Microsoft-Anmeldung wird geöffnet …"
                                     oneDrive.signIn()
                                 }
-                                status = "OneDrive-Musik wird gesucht. Bei vielen Dateien kann das etwas dauern …"
-                                cloudTracks = oneDrive.loadTracks()
-                                status = cloudTracks.size.toString() + " Titel aus OneDrive geladen."
+                                status = "OneDrive-Ordner werden geladen …"
+                                folderStack = listOf(null to "OneDrive")
+                                folders = oneDrive.listFolders()
+                                folderDialog = true
+                                status = "Bitte Musikordner auswählen."
                             } catch (e: Exception) {
                                 status = e.message ?: "OneDrive-Verbindung fehlgeschlagen."
                             } finally { busy = false }
@@ -136,8 +194,9 @@ fun PlayerScreen() {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.Cloud, contentDescription = null)
-                    Text(if (busy) "  Bitte warten …" else "  OneDrive verbinden / Musik laden")
+                    Text(if (busy) "  Bitte warten …" else "  OneDrive-Ordner auswählen")
                 }
+
                 OutlinedButton(onClick = { filePicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Einzelne Musikdateien öffnen")
                 }
