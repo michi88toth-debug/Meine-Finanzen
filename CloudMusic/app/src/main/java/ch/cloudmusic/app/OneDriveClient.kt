@@ -12,6 +12,14 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.URLEncoder
 import java.net.URL
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Dns
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.dnsoverhttps.DnsOverHttps
+import java.util.concurrent.TimeUnit
 
 data class CloudTrack(val id: String, val name: String, val streamUrl: String)
 
@@ -27,6 +35,25 @@ class OneDriveClient(private val context: Context) {
     }
 
     private val prefs = context.getSharedPreferences("cm_onedrive", Context.MODE_PRIVATE)
+
+    // Use DNS-over-HTTPS as a fallback because some Android/network DNS resolvers
+    // fail to resolve Microsoft hosts even when the browser can reach them.
+    private val httpClient: OkHttpClient by lazy {
+        val bootstrapClient = OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .build()
+        val dohDns = DnsOverHttps.Builder()
+            .client(bootstrapClient)
+            .url("https://cloudflare-dns.com/dns-query".toHttpUrl())
+            .bootstrapDnsHosts(InetAddress.getByName("1.1.1.1"), InetAddress.getByName("1.0.0.1"))
+            .build()
+        OkHttpClient.Builder()
+            .dns(dohDns)
+            .connectTimeout(45, TimeUnit.SECONDS)
+            .readTimeout(90, TimeUnit.SECONDS)
+            .build()
+    }
 
     suspend fun signIn(): String = withContext(Dispatchers.IO) {
         val state = java.util.UUID.randomUUID().toString()
@@ -117,61 +144,46 @@ class OneDriveClient(private val context: Context) {
     }
 
     private fun graphGet(url: String, access: String): JSONObject {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        conn.requestMethod = "GET"
-        conn.setRequestProperty("Authorization", "Bearer $access")
-        conn.setRequestProperty("Accept", "application/json")
-        conn.connectTimeout = 30_000; conn.readTimeout = 60_000
-        val code = conn.responseCode
-        val text = (if (code in 200..299) conn.inputStream else conn.errorStream).bufferedReader().use { it.readText() }
-        conn.disconnect()
-        if (code !in 200..299) throw IllegalStateException("OneDrive-Fehler $code: ${JSONObject(text).optString("error_description", text).take(250)}")
-        return JSONObject(text)
+        val request = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $access")
+            .header("Accept", "application/json")
+            .build()
+        httpClient.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IllegalStateException("OneDrive-Fehler ${response.code}: ${runCatching { JSONObject(text).optString("error_description", text) }.getOrDefault(text).take(250)}")
+            }
+            return JSONObject(text)
+        }
     }
 
     private fun postForm(url: String, fields: Map<String, String>): JSONObject {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        var stage = "Verbindung vorbereiten"
+        val body = fields.entries.joinToString("&") { enc(it.key) + "=" + enc(it.value) }
+            .toRequestBody("application/x-www-form-urlencoded; charset=UTF-8".toMediaType())
+        val request = Request.Builder()
+            .url(url)
+            .post(body)
+            .header("Accept", "application/json")
+            .header("User-Agent", "CloudMusic-Android/0.3")
+            .build()
         try {
-            val body = fields.entries.joinToString("&") { enc(it.key) + "=" + enc(it.value) }
-                .toByteArray(Charsets.UTF_8)
-            conn.requestMethod = "POST"
-            conn.doOutput = true
-            conn.doInput = true
-            conn.useCaches = false
-            conn.instanceFollowRedirects = false
-            conn.connectTimeout = 45_000
-            conn.readTimeout = 90_000
-            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
-            conn.setRequestProperty("Accept", "application/json")
-            conn.setRequestProperty("User-Agent", "rclone/v1.68.2 (CloudMusic Android)")
-            conn.setFixedLengthStreamingMode(body.size)
-            stage = "HTTPS-Verbindung aufbauen"
-            conn.connect()
-            stage = "Anmeldedaten an Microsoft senden"
-            conn.outputStream.use { it.write(body); it.flush() }
-            stage = "Antwort von Microsoft abwarten"
-            val code = conn.responseCode
-            stage = "Antwort von Microsoft lesen (HTTP $code)"
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                ?: throw IllegalStateException("Microsoft hat die Verbindung ohne HTTP-Antwort beendet (HTTP $code).")
-            val text = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val json = try { JSONObject(text) } catch (_: Exception) {
-                throw IllegalStateException("Microsoft hat eine ungültige Antwort gesendet (HTTP $code): ${text.take(250)}")
+            httpClient.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                val json = try { JSONObject(text) } catch (_: Exception) {
+                    throw IllegalStateException("Microsoft hat eine ungültige Antwort gesendet (HTTP ${response.code}): ${text.take(250)}")
+                }
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("Microsoft-Anmeldung ${response.code}: ${json.optString("error_description", text).take(300)}")
+                }
+                return json
             }
-            if (code !in 200..299) {
-                throw IllegalStateException("Microsoft-Anmeldung $code: ${json.optString("error_description", text).take(300)}")
-            }
-            return json
         } catch (e: Exception) {
-            if (e is IllegalStateException && ((e.message ?: "").startsWith("Microsoft") || (e.message ?: "").startsWith("Microsoft-Anmeldung"))) throw e
-            val cause = e.cause?.let { " Ursache: ${it.javaClass.simpleName}: ${it.message}" }.orEmpty()
+            if (e is IllegalStateException && (e.message ?: "").startsWith("Microsoft")) throw e
             throw IllegalStateException(
-                "$stage fehlgeschlagen: ${e.javaClass.simpleName}: ${e.message ?: "keine Details"}$cause",
+                "Microsoft-Verbindung mit sicherem DNS fehlgeschlagen: ${e.javaClass.simpleName}: ${e.message ?: "keine Details"}",
                 e
             )
-        } finally {
-            conn.disconnect()
         }
     }
 
