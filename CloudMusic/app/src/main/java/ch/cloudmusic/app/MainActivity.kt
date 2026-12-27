@@ -86,6 +86,7 @@ fun PlayerScreen() {
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
     var activePlaylist by remember { mutableStateOf<String?>(null) }
+    var showResetConfirm by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         val token = SessionToken(ctx, ComponentName(ctx, PlaybackService::class.java))
@@ -238,6 +239,34 @@ fun PlayerScreen() {
         while (true) { controller?.let { isPlaying = it.isPlaying; shuffleEnabled = it.shuffleModeEnabled; repeatMode = it.repeatMode }; delay(500) }
     }
 
+    fun rescanSavedLibrary(isAudiobook: Boolean) {
+        val prefsName = if (isAudiobook) "cm_audiobook_library" else "cm_music_library"
+        val saved = ctx.getSharedPreferences(prefsName, 0)
+        val folderId = saved.getString("folder_id", null)
+        val folderName = saved.getString("folder_name", "OneDrive") ?: "OneDrive"
+        if (folderId.isNullOrBlank()) {
+            status = "Bitte zuerst den OneDrive-Ordner auswählen."
+            return
+        }
+        val scanPrefsName = if (isAudiobook) "cm_audiobook_scan" else "cm_scan"
+        ctx.getSharedPreferences(scanPrefsName, 0).edit()
+            .putBoolean("running", true).putBoolean("finished", false)
+            .putInt("count", 0).putString("status", "Datenbank wird aktualisiert …").apply()
+        if (isAudiobook) audiobookBusy = true else busy = true
+        status = if (isAudiobook) "Hörbuchbibliothek wird aktualisiert …" else "Musikbibliothek wird aktualisiert …"
+        val scanIntent = Intent(ctx, LibraryScanService::class.java).apply {
+            action = LibraryScanService.ACTION_SCAN
+            putExtra(LibraryScanService.EXTRA_FOLDER_ID, folderId)
+            putExtra(LibraryScanService.EXTRA_FOLDER_NAME, folderName)
+            putExtra(LibraryScanService.EXTRA_IS_AUDIOBOOK, isAudiobook)
+        }
+        try { ctx.startForegroundService(scanIntent) }
+        catch (e: Exception) {
+            if (isAudiobook) audiobookBusy = false else busy = false
+            status = "Aktualisierung konnte nicht gestartet werden: " + (e.message ?: "")
+        }
+    }
+
     fun artistOf(track: CloudTrack): String {
         val parts = track.name.substringBeforeLast(" · ", "").split("/")
         return if (parts.size >= 2) parts[parts.size - 2] else parts.firstOrNull() ?: "Unbekannter Interpret"
@@ -307,6 +336,30 @@ fun PlayerScreen() {
                 selectedTrackIds = emptySet(); showCreatePlaylist = false; status = "Playlist «$name» erstellt."
             }
         }) { Text("Erstellen") } }, dismissButton = { TextButton(onClick = { showCreatePlaylist = false }) { Text("Abbrechen") } })
+    }
+    if (showResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirm = false },
+            title = { Text(if (audiobookMode) "Hörbuchbibliothek zurücksetzen?" else "Musikbibliothek zurücksetzen?") },
+            text = { Text("Alle importierten Titel werden aus dieser Bibliothek entfernt. Die OneDrive-Ordnerauswahl bleibt gespeichert. Du musst die Bibliothek danach neu scannen.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (audiobookMode) {
+                        ctx.deleteFile("cloudmusic_audiobooks.json")
+                        audiobookTracks = emptyList()
+                        selectedAudiobookAlbum = null
+                    } else {
+                        ctx.deleteFile("cloudmusic_tracks.json")
+                        cloudTracks = emptyList()
+                        selectedTrackIds = emptySet()
+                        activePlaylist = null
+                    }
+                    showResetConfirm = false
+                    status = "Bibliothek zurückgesetzt. Bitte «Datenbank aktualisieren» wählen oder den OneDrive-Ordner neu scannen."
+                }) { Text("Zurücksetzen") }
+            },
+            dismissButton = { TextButton(onClick = { showResetConfirm = false }) { Text("Abbrechen") } }
+        )
     }
     if (scanNotice != null) {
         AlertDialog(onDismissRequest = { scanNotice = null }, title = { Text(if (scanNotice!!.contains("fehlgeschlagen")) "Import fehlgeschlagen" else "Import abgeschlossen") }, text = { Text(scanNotice!!) }, confirmButton = { TextButton(onClick = { scanNotice = null }) { Text("OK") } })
@@ -409,6 +462,10 @@ fun PlayerScreen() {
                             folderDialog = false
                             if (folderTargetAudiobook) audiobookBusy = true else busy = true
                             status = if (folderTargetAudiobook) "Hörbuchbibliothek wird geladen …" else "Bibliothek wird im Hintergrund geladen …"
+                            val libraryPrefsName = if (folderTargetAudiobook) "cm_audiobook_library" else "cm_music_library"
+                            ctx.getSharedPreferences(libraryPrefsName, 0).edit()
+                                .putString("folder_id", selected.first!!)
+                                .putString("folder_name", selected.second).apply()
                             val scanPrefsName = if (folderTargetAudiobook) "cm_audiobook_scan" else "cm_scan"
                             ctx.getSharedPreferences(scanPrefsName, 0).edit()
                                 .putBoolean("running", true).putBoolean("finished", false)
@@ -439,6 +496,8 @@ fun PlayerScreen() {
                             TextButton(onClick = { menuExpanded = true }) { Text("Menü", color = Color.White) }
                             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                                 DropdownMenuItem(text = { Text("Zu Musikplayer") }, onClick = { audiobookMode = false; menuExpanded = false })
+                                DropdownMenuItem(text = { Text("Datenbank aktualisieren") }, onClick = { menuExpanded = false; rescanSavedLibrary(true) })
+                                DropdownMenuItem(text = { Text("Zurücksetzen") }, onClick = { menuExpanded = false; showResetConfirm = true })
                             }
                         }
                     }
@@ -509,6 +568,8 @@ fun PlayerScreen() {
                     TextButton(onClick = { menuExpanded = true }) { Text("Menü", color = Color.White) }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(text = { Text("Zu Hörbuchplayer") }, onClick = { audiobookMode = true; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("Datenbank aktualisieren") }, onClick = { menuExpanded = false; rescanSavedLibrary(false) })
+                        DropdownMenuItem(text = { Text("Zurücksetzen") }, onClick = { menuExpanded = false; showResetConfirm = true })
                         DropdownMenuItem(text = { Text("Einstellungen") }, onClick = { showSettings = true; menuExpanded = false })
                     }
                 } }
