@@ -38,3 +38,5 @@ jobs:
 # Rebuild after latest player UI polish.
 
 # Trigger build for OneDrive scan startup fix
+
+# Trigger rebuild after Material button compatibility fix
