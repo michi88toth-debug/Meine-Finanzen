@@ -188,10 +188,13 @@ fun PlayerScreen() {
     LaunchedEffect(busy) {
         if (!busy) return@LaunchedEffect
         val scanPrefs = ctx.getSharedPreferences("cm_scan", 0)
+        var startupWait = 0
+        var observedRunning = false
         while (true) {
             val running = scanPrefs.getBoolean("running", false)
             val finished = scanPrefs.getBoolean("finished", false)
             val scanStatus = scanPrefs.getString("status", null)
+            if (running) observedRunning = true
             if (!scanStatus.isNullOrBlank()) status = scanStatus
             if (finished) {
                 try {
@@ -211,10 +214,11 @@ fun PlayerScreen() {
                 busy = false
                 break
             }
-            if (!running && !finished) {
-                scanNotice = "OneDrive-Import fehlgeschlagen: " + (scanStatus ?: "Unbekannter Fehler beim Laden.")
+            if (!running && !finished && (observedRunning || startupWait >= 15)) {
+                scanNotice = "OneDrive-Import fehlgeschlagen: " + (scanStatus ?: "Der Scan-Dienst konnte nicht gestartet werden.")
                 busy = false; break
             }
+            if (!running && !finished) startupWait++
             delay(1000)
         }
     }
@@ -236,9 +240,13 @@ fun PlayerScreen() {
     LaunchedEffect(audiobookBusy) {
         if (!audiobookBusy) return@LaunchedEffect
         val scanPrefs = ctx.getSharedPreferences("cm_audiobook_scan", 0)
+        var startupWait = 0
+        var observedRunning = false
         while (true) {
+            val running = scanPrefs.getBoolean("running", false)
             val finished = scanPrefs.getBoolean("finished", false)
             val scanStatus = scanPrefs.getString("status", null)
+            if (running) observedRunning = true
             if (!scanStatus.isNullOrBlank()) status = scanStatus
             if (finished) {
                 try {
@@ -257,10 +265,11 @@ fun PlayerScreen() {
                 audiobookBusy = false
                 break
             }
-            if (!scanPrefs.getBoolean("running", false) && !finished) {
-                scanNotice = "Hörbuch-Import fehlgeschlagen: " + (scanStatus ?: "Unbekannter Fehler beim Laden.")
+            if (!running && !finished && (observedRunning || startupWait >= 15)) {
+                scanNotice = "Hörbuch-Import fehlgeschlagen: " + (scanStatus ?: "Der Scan-Dienst konnte nicht gestartet werden.")
                 audiobookBusy = false; break
             }
+            if (!running && !finished) startupWait++
             delay(1000)
         }
     }
