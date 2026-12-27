@@ -111,7 +111,7 @@ class LibraryScanService : Service() {
                     openFileOutput("cloudmusic_import_error.txt", MODE_PRIVATE).bufferedWriter().use { writer ->
                         writer.write(detail)
                         writer.newLine()
-                        e.printStackTrace(writer)
+                        e.printStackTrace(java.io.PrintWriter(writer))
                     }
                 } catch (_: Exception) { }
                 prefs.edit().putBoolean("running", false).putBoolean("finished", false)
