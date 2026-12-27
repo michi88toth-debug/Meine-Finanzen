@@ -413,12 +413,15 @@ fun PlayerScreen() {
         val json = JSONArray().apply { recentArtists.forEach { put(it) } }
         ctx.getSharedPreferences("cm_settings", 0).edit().putString("recent_artists", json.toString()).apply()
     }
+    fun stopOtherPlayer(forAudiobook: Boolean) {
+        if (forAudiobook) controller?.pause() else audiobookController?.pause()
+    }
     fun playArtistRandom(artist: String) {
         singleTrackDisplay = false
         val matches = cloudTracks.filter { artistOf(it).equals(artist, true) }.shuffled()
         val player = controller ?: return
         val media = matches.map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(albumOf(track)).build()).build() }
-        player.setMediaItems(media); player.prepare(); player.play(); recordRecentArtist(artist); current = "Zufallswiedergabe · " + artist; selectedArtist = null
+        stopOtherPlayer(false); player.setMediaItems(media); player.prepare(); player.play(); recordRecentArtist(artist); current = "Zufallswiedergabe · " + artist; selectedArtist = null
     }
     fun playArtistAlbumTrack(artist: String, album: String, selectedTrack: CloudTrack) {
         singleTrackDisplay = false
@@ -426,7 +429,7 @@ fun PlayerScreen() {
         val start = tracks.indexOfFirst { it.id == selectedTrack.id }.coerceAtLeast(0)
         val player = controller ?: return
         val media = tracks.map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(album).build()).build() }
-        player.setMediaItems(media, start, 0); player.prepare(); player.play(); recordRecentArtist(artist); current = selectedTrack.name.substringAfterLast(" · ")
+        stopOtherPlayer(false); player.setMediaItems(media, start, 0); player.prepare(); player.play(); recordRecentArtist(artist); current = selectedTrack.name.substringAfterLast(" · ")
     }
     fun audiobookParts(track: CloudTrack): List<String> {
         val folders = track.name.substringBeforeLast(" · ").split("/").filter { it.isNotBlank() }
@@ -440,7 +443,7 @@ fun PlayerScreen() {
         val start = group.indexOfFirst { it.id == selectedTrackId }.coerceAtLeast(0)
         audiobookController?.let { p ->
             val media = group.map { item -> MediaItem.Builder().setMediaId(item.id).setUri(Uri.parse(item.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).setAlbumTitle(volumeKey.substringAfterLast("/")).build()).build() }
-            p.setMediaItems(media, start, positionMs.coerceAtLeast(0L)); p.prepare(); p.play()
+            stopOtherPlayer(true); p.setMediaItems(media, start, positionMs.coerceAtLeast(0L)); p.prepare(); p.play()
         }
     }
     fun resumeAudiobook(bookKey: String) {
@@ -477,7 +480,7 @@ fun PlayerScreen() {
             val metadata = MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artistOf(track)).setAlbumTitle(albumOf(track)).build()
             MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(metadata).build()
         }
-        player.setMediaItems(media, 0, 0); player.prepare(); player.play()
+        stopOtherPlayer(false); player.setMediaItems(media, 0, 0); player.prepare(); player.play()
         current = selectedTrack.name.substringAfterLast(" · ")
         recordRecentArtist(artist)
         recentTracks = (listOf(selectedTrack.id) + recentTracks.filter { it != selectedTrack.id }).take(12)
@@ -761,7 +764,7 @@ fun PlayerScreen() {
                             Column(Modifier.weight(1f)) {
                                 Text(miniTitle, color = Color.White, maxLines = 1, style = MaterialTheme.typography.titleSmall)
                             }
-                            IconButton(onClick = { if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else it.play() } else controller?.let { if (it.isPlaying) it.pause() else it.play() } }) {
+                            IconButton(onClick = { if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else { stopOtherPlayer(audiobookMode); it.play() } } else controller?.let { if (it.isPlaying) it.pause() else it.play() } }) {
                                 Icon(if ((if (audiobookMode) audiobookController?.isPlaying else isPlaying) == true) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color(0xFF1ED760))
                             }
                         }
@@ -925,7 +928,7 @@ fun PlayerScreen() {
                                                 val pos = group.indexOf(track)
                                                 audiobookController?.let { p ->
                                                     val media = group.map { item -> MediaItem.Builder().setMediaId(item.id).setUri(Uri.parse(item.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).build()).build() }
-                                                    p.setMediaItems(media, pos.coerceAtLeast(0), 0); p.prepare(); p.play()
+                                                    stopOtherPlayer(true); p.setMediaItems(media, pos.coerceAtLeast(0), 0); p.prepare(); p.play()
                                                 }
                                             }.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(track.name.substringAfterLast(" · "), color = Color.White) }
                                         }
