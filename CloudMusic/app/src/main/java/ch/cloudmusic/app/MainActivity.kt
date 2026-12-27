@@ -959,6 +959,13 @@ fun PlayerScreen() {
                                         }
                                     }
                                 }
+                                Text("FAVORITEN", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
+                                if (favoriteAudiobooks.isEmpty()) Text("Noch keine Hörbuch-Favoriten markiert.", color = Color.LightGray)
+                                favoriteAudiobooks.sortedBy { it.lowercase() }.forEach { book ->
+                                    Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { selectedAudiobookAlbum = book; selectedAudiobookVolume = null; homeTab = 2 }, color = Color(0xFF1B241E), shape = RoundedCornerShape(14.dp)) {
+                                        Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(10.dp)); Text(book.substringAfterLast("/"), color = Color.White, modifier = Modifier.weight(1f)); Icon(Icons.Default.Star, null, tint = Color(0xFFFFD54F)) }
+                                    }
+                                }
                                 if (audiobookBusy) {
                                     val p = ctx.getSharedPreferences("cm_audiobook_scan", 0)
                                     Text(p.getInt("count", 0).toString() + " Hörbuchtitel gefunden", color = Color.LightGray)
