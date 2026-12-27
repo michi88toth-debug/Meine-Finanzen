@@ -32,3 +32,5 @@ jobs:
           name: CloudMusic-debug-apk
           path: CloudMusic/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+# Rebuild CloudMusic after OAuth token-exchange fix.
