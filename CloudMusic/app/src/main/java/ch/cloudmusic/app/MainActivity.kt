@@ -79,6 +79,7 @@ fun PlayerScreen() {
     var sleepMinutes by remember { mutableIntStateOf(45) }
     var rewindMinutes by remember { mutableIntStateOf(5) }
     var showResumePrompt by remember { mutableStateOf(false) }
+    var selectedAudiobookAlbum by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(Unit) {
         val token = SessionToken(ctx, ComponentName(ctx, PlaybackService::class.java))
@@ -422,19 +423,35 @@ fun PlayerScreen() {
                             }
                         }
                     }
-                    Text("MEINE HÖRBÜCHER · ${audiobookTracks.size}", color = Color(0xFF1ED760), modifier = Modifier.padding(vertical = 8.dp))
+                    val audiobookAlbums = audiobookTracks.map { it.name.substringBeforeLast(" · ") }.distinct().sorted()
+                    if (selectedAudiobookAlbum != null) {
+                        TextButton(onClick = { selectedAudiobookAlbum = null }) { Text("← Alle Hörbücher", color = Color(0xFF1ED760)) }
+                        Text(selectedAudiobookAlbum!!.substringAfterLast("/"), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    } else {
+                        Text("MEINE HÖRBÜCHER · ${audiobookAlbums.size} ALBEN", color = Color(0xFF1ED760), modifier = Modifier.padding(vertical = 8.dp))
+                    }
                     LazyColumn(Modifier.weight(1f)) {
-                        itemsIndexed(audiobookTracks) { index, track ->
-                            Row(Modifier.fillMaxWidth().clickable {
-                                audiobookController?.let { player ->
-                                    val queue = audiobookTracks.map { item ->
-                                        MediaItem.Builder().setUri(Uri.parse(item.streamUrl))
-                                            .setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).setAlbumTitle(item.name.substringBeforeLast(" · ")).build()).build()
-                                    }
-                                    player.setMediaItems(queue, index, 0); player.prepare(); player.play()
+                        if (selectedAudiobookAlbum == null) {
+                            itemsIndexed(audiobookAlbums) { _, albumPath ->
+                                Row(Modifier.fillMaxWidth().clickable { selectedAudiobookAlbum = albumPath }.padding(12.dp)) {
+                                    Icon(Icons.Default.Album, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp))
+                                    Column { Text(albumPath.substringAfterLast("/"), color = Color.White); Text(albumPath.substringBeforeLast("/", ""), color = Color.LightGray, style = MaterialTheme.typography.bodySmall) }
                                 }
-                            }.padding(12.dp)) {
-                                Icon(Icons.Default.Album, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(track.name, color = Color.White)
+                            }
+                        } else {
+                            val albumTracks = audiobookTracks.filter { it.name.substringBeforeLast(" · ") == selectedAudiobookAlbum }
+                            itemsIndexed(albumTracks) { index, track ->
+                                Row(Modifier.fillMaxWidth().clickable {
+                                    audiobookController?.let { player ->
+                                        val queue = albumTracks.map { item ->
+                                            MediaItem.Builder().setUri(Uri.parse(item.streamUrl))
+                                                .setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).setAlbumTitle(selectedAudiobookAlbum!!.substringAfterLast("/")).build()).build()
+                                        }
+                                        player.setMediaItems(queue, index, 0); player.prepare(); player.play()
+                                    }
+                                }.padding(12.dp)) {
+                                    Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(track.name.substringAfterLast(" · "), color = Color.White)
+                                }
                             }
                         }
                     }
