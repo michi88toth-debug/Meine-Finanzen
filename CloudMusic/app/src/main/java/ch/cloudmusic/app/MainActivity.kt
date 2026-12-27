@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,11 +24,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.documentfile.provider.DocumentFile
 import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import androidx.documentfile.provider.DocumentFile
 import com.google.common.util.concurrent.MoreExecutors
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,11 +41,15 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun PlayerScreen() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val oneDrive = remember { OneDriveClient(ctx) }
     var songs by remember { mutableStateOf(listOf<Uri>()) }
     var names by remember { mutableStateOf(listOf<String>()) }
-    var status by remember { mutableStateOf("Wähle Musik direkt aus OneDrive oder Eigene Dateien.") }
+    var cloudTracks by remember { mutableStateOf(listOf<CloudTrack>()) }
+    var status by remember { mutableStateOf("Verbinde OneDrive oder öffne einzelne Musikdateien.") }
     var current by remember { mutableStateOf("Noch kein Song ausgewählt") }
     var controller by remember { mutableStateOf<MediaController?>(null) }
+    var busy by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         val token = SessionToken(ctx, ComponentName(ctx, PlaybackService::class.java))
@@ -55,32 +61,24 @@ fun PlayerScreen() {
     }
 
     fun addUris(uris: List<Uri>) {
-        val prefs = ctx.getSharedPreferences("cm", 0)
-        val old = prefs.getStringSet("song_uris", emptySet())?.toMutableSet() ?: mutableSetOf()
         val merged = songs.zip(names).toMutableList()
         var added = 0
         uris.forEach { uri ->
             try { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             if (merged.none { it.first == uri }) {
                 val name = DocumentFile.fromSingleUri(ctx, uri)?.name ?: uri.lastPathSegment ?: "Musikdatei"
-                merged.add(uri to name)
-                old.add(uri.toString())
-                added++
+                merged.add(uri to name); added++
             }
         }
-        songs = merged.map { it.first }
-        names = merged.map { it.second }
-        prefs.edit().putStringSet("song_uris", old).apply()
-        status = if (added > 0) added.toString() + " Titel hinzugefügt · " + merged.size + " insgesamt" else "Diese Titel sind bereits in der Liste."
+        songs = merged.map { it.first }; names = merged.map { it.second }
+        ctx.getSharedPreferences("cm", 0).edit().putStringSet("song_uris", songs.map { it.toString() }.toSet()).apply()
+        status = if (added > 0) "$added lokale Titel hinzugefügt." else "Diese Titel sind bereits in der Liste."
     }
 
-    val filePicker = androidx.activity.compose.rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris -> if (uris.isNotEmpty()) addUris(uris) }
-
-    val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) addUris(uris)
+    }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let {
             try { ctx.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             val found = mutableListOf<Uri>()
@@ -88,28 +86,27 @@ fun PlayerScreen() {
             fun walk(dir: DocumentFile) {
                 dir.listFiles().forEach { file ->
                     if (file.isDirectory) walk(file)
-                    else if ((file.name ?: "").substringAfterLast('.', "").lowercase() in listOf("mp3", "m4a", "flac", "ogg", "wav", "aac", "opus")) found.add(file.uri)
+                    else if ((file.name ?: "").substringAfterLast('.', "").lowercase() in listOf("mp3","m4a","flac","ogg","wav","aac","opus")) found.add(file.uri)
                 }
             }
-            if (root != null) {
-                try { walk(root); addUris(found) }
-                catch (_: Exception) { status = "Ordner kann nicht gelesen werden. Bitte einzelne Titel auswählen." }
-            } else status = "Ordner konnte nicht geöffnet werden."
+            if (root != null) try { walk(root); addUris(found) } catch (_: Exception) { status = "Ordner konnte nicht vollständig gelesen werden." }
         }
     }
 
     LaunchedEffect(Unit) {
         val saved = ctx.getSharedPreferences("cm", 0).getStringSet("song_uris", emptySet()).orEmpty()
         val restored = saved.mapNotNull { raw ->
-            try {
-                val uri = Uri.parse(raw)
-                val name = DocumentFile.fromSingleUri(ctx, uri)?.name ?: uri.lastPathSegment ?: "Musikdatei"
-                uri to name
-            } catch (_: Exception) { null }
+            try { val uri = Uri.parse(raw); uri to (DocumentFile.fromSingleUri(ctx, uri)?.name ?: uri.lastPathSegment ?: "Musikdatei") }
+            catch (_: Exception) { null }
         }
-        songs = restored.map { it.first }
-        names = restored.map { it.second }
-        if (restored.isNotEmpty()) status = restored.size.toString() + " gespeicherte Titel geladen."
+        songs = restored.map { it.first }; names = restored.map { it.second }
+    }
+
+    fun playCloud(index: Int) {
+        val player = controller ?: run { status = "Player startet noch."; return }
+        val media = cloudTracks.map { MediaItem.fromUri(Uri.parse(it.streamUrl)) }
+        player.setMediaItems(media, index, 0); player.prepare(); player.play()
+        current = cloudTracks[index].name
     }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF1ED760), background = Color(0xFF101411))) {
@@ -117,17 +114,39 @@ fun PlayerScreen() {
             Column(Modifier.fillMaxSize().padding(padding).padding(18.dp)) {
                 Text("CloudMusic", style = MaterialTheme.typography.headlineLarge, color = Color(0xFF1ED760))
                 Text("Deine Musik. Deine Cloud.", color = Color.LightGray)
-                Spacer(Modifier.height(18.dp))
-                Button(onClick = { filePicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                if (!ctx.getSharedPreferences("cm_onedrive", 0).contains("refresh_token")) {
+                                    status = "Microsoft-Anmeldung wird geöffnet …"
+                                    oneDrive.signIn()
+                                }
+                                status = "OneDrive-Musik wird gesucht. Bei vielen Dateien kann das etwas dauern …"
+                                cloudTracks = oneDrive.loadTracks()
+                                status = cloudTracks.size.toString() + " Titel aus OneDrive geladen."
+                            } catch (e: Exception) {
+                                status = e.message ?: "OneDrive-Verbindung fehlgeschlagen."
+                            } finally { busy = false }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Icon(Icons.Default.Cloud, contentDescription = null)
-                    Text("  Musikdateien aus OneDrive öffnen")
+                    Text(if (busy) "  Bitte warten …" else "  OneDrive verbinden / Musik laden")
+                }
+                OutlinedButton(onClick = { filePicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Einzelne Musikdateien öffnen")
                 }
                 OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Ganzen Musikordner auswählen")
+                    Text("Geräteordner auswählen")
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(status, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(current, color = Color.White)
                 Row {
                     IconButton(onClick = { controller?.seekToPrevious() }) { Icon(Icons.Default.SkipPrevious, null) }
@@ -137,18 +156,27 @@ fun PlayerScreen() {
                     IconButton(onClick = { controller?.seekToNext() }) { Icon(Icons.Default.SkipNext, null) }
                 }
                 LazyColumn {
-                    itemsIndexed(names) { index, name ->
-                        Row(Modifier.fillMaxWidth().clickable {
-                            controller?.let { player ->
-                                player.setMediaItems(songs.map { MediaItem.fromUri(it) }, index, 0)
-                                player.prepare()
-                                player.play()
-                                current = name
-                            } ?: run { status = "Player startet noch. Bitte gleich nochmals versuchen." }
-                        }.padding(12.dp)) {
-                            Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
-                            Spacer(Modifier.width(12.dp))
-                            Text(name, color = Color.White)
+                    if (cloudTracks.isNotEmpty()) {
+                        item { Text("ONEDRIVE · " + cloudTracks.size + " TITEL", color = Color(0xFF1ED760), modifier = Modifier.padding(vertical = 8.dp)) }
+                        itemsIndexed(cloudTracks) { index, track ->
+                            Row(Modifier.fillMaxWidth().clickable { playCloud(index) }.padding(12.dp)) {
+                                Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
+                                Spacer(Modifier.width(12.dp)); Text(track.name, color = Color.White)
+                            }
+                        }
+                    }
+                    if (names.isNotEmpty()) {
+                        item { Text("LOKALE DATEIEN", color = Color(0xFF1ED760), modifier = Modifier.padding(vertical = 8.dp)) }
+                        itemsIndexed(names) { index, name ->
+                            Row(Modifier.fillMaxWidth().clickable {
+                                controller?.let { player ->
+                                    player.setMediaItems(songs.map { MediaItem.fromUri(it) }, index, 0)
+                                    player.prepare(); player.play(); current = name
+                                }
+                            }.padding(12.dp)) {
+                                Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
+                                Spacer(Modifier.width(12.dp)); Text(name, color = Color.White)
+                            }
                         }
                     }
                 }
