@@ -40,3 +40,5 @@ jobs:
 # Trigger build for OneDrive scan startup fix
 
 # Trigger rebuild after Material button compatibility fix
+
+# Rebuild after home, favorites and navigation inset changes
