@@ -30,6 +30,8 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import org.json.JSONArray
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -103,6 +105,32 @@ fun PlayerScreen() {
             catch (_: Exception) { null }
         }
         songs = restored.map { it.first }; names = restored.map { it.second }
+
+        val scanPrefs = ctx.getSharedPreferences("cm_scan", 0)
+        while (true) {
+            val running = scanPrefs.getBoolean("running", false)
+            val finished = scanPrefs.getBoolean("finished", false)
+            if (running || scanPrefs.contains("status")) {
+                val count = scanPrefs.getInt("count", 0)
+                val scanStatus = scanPrefs.getString("status", null)
+                if (!scanStatus.isNullOrBlank()) status = scanStatus
+                busy = running
+                if (finished) {
+                    try {
+                        val json = ctx.openFileInput("cloudmusic_tracks.json").bufferedReader().use { it.readText() }
+                        val array = JSONArray(json)
+                        cloudTracks = (0 until array.length()).map { i ->
+                            val item = array.getJSONObject(i)
+                            CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
+                        }
+                        status = cloudTracks.size.toString() + " Titel geladen."
+                    } catch (e: Exception) { status = "Bibliothek geladen, Liste konnte nicht geöffnet werden: " + (e.message ?: "") }
+                    break
+                }
+                if (!running && !finished && scanPrefs.contains("status")) break
+            }
+            delay(1000)
+        }
     }
 
     fun playCloud(index: Int) {
@@ -151,14 +179,20 @@ fun PlayerScreen() {
                         val selected = folderStack.lastOrNull()
                         if (selected != null && selected.first != null) {
                             folderDialog = false
-                            scope.launch {
-                                busy = true
-                                status = "Musik aus ${selected.second} wird geladen …"
-                                try {
-                                    cloudTracks = oneDrive.loadTracks(selected.first!!, selected.second)
-                                    status = "${cloudTracks.size} Titel aus ${selected.second} geladen."
-                                } catch (e: Exception) { status = e.message ?: "Musik konnte nicht geladen werden." }
-                                finally { busy = false }
+                            busy = true
+                            status = "Bibliothek wird im Hintergrund geladen …"
+                            ctx.getSharedPreferences("cm_scan", 0).edit()
+                                .putBoolean("running", true).putBoolean("finished", false)
+                                .putInt("count", 0).putString("status", "OneDrive-Scan wird gestartet …").apply()
+                            val scanIntent = Intent(ctx, LibraryScanService::class.java).apply {
+                                action = LibraryScanService.ACTION_SCAN
+                                putExtra(LibraryScanService.EXTRA_FOLDER_ID, selected.first!!)
+                                putExtra(LibraryScanService.EXTRA_FOLDER_NAME, selected.second)
+                            }
+                            try { ctx.startForegroundService(scanIntent) }
+                            catch (e: Exception) {
+                                busy = false
+                                status = "Hintergrundladen konnte nicht gestartet werden: " + (e.message ?: "")
                             }
                         } else { status = "Bitte zuerst einen Musikordner öffnen."; }
                     }) { Text("Diesen Ordner auswählen") }
