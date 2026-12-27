@@ -737,7 +737,7 @@ fun PlayerScreen() {
                             }
                         }
                     }
-                } else when (homeTab) {                } else when (homeTab) {
+                } else when (homeTab) {
                     0 -> {
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (!audiobookMode) {
@@ -774,28 +774,71 @@ fun PlayerScreen() {
                     }
                     1 -> {
                         Column(Modifier.weight(1f).fillMaxWidth()) {
-                            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(18.dp), placeholder = { Text(if (audiobookMode) "Hörbuch suchen" else "Titel, Künstler oder Album suchen") }, leadingIcon = { Icon(Icons.Default.Search, null) })
-                            Spacer(Modifier.height(12.dp))
-                            LazyColumn(Modifier.weight(1f)) {
-                                if (audiobookMode) {
-                                    val filtered = audiobookTracks.filter { searchQuery.isBlank() || it.name.contains(searchQuery, true) }
-                                    itemsIndexed(filtered) { _, track ->
-                                        Row(Modifier.fillMaxWidth().clickable {
-                                            val group = filtered.filter { it.name.substringBeforeLast(" · ") == track.name.substringBeforeLast(" · ") }
-                                            val pos = group.indexOf(track)
-                                            audiobookController?.let { p ->
-                                                val media = group.map { item -> MediaItem.Builder().setUri(Uri.parse(item.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).build()).build() }
-                                                p.setMediaItems(media, pos.coerceAtLeast(0), 0); p.prepare(); p.play()
-                                            }
-                                        }.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(track.name.substringAfterLast(" · "), color = Color.White) }
-                                    }
-                                } else {
-                                    val filtered = cloudTracks.filter { searchQuery.isBlank() || it.name.contains(searchQuery, true) }
-                                    itemsIndexed(filtered) { _, track ->
-                                        Row(Modifier.fillMaxWidth().clickable { playCloud(cloudTracks.indexOf(track)) }.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                            Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Column { Text(track.name.substringAfterLast(" · "), color = Color.White); Text(artistOf(track) + " · " + albumOf(track), color = Color.LightGray, style = MaterialTheme.typography.bodySmall) }
+                            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(18.dp), placeholder = { Text(if (audiobookMode) "Hörbuch suchen" else "Suchen …") }, leadingIcon = { Icon(Icons.Default.Search, null) })
+                            if (!audiobookMode) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("Künstler", "Album", "Titel").forEach { type ->
+                                        Surface(Modifier.weight(1f).height(38.dp).clickable { searchType = type }, shape = RoundedCornerShape(12.dp), color = if (searchType == type) Color(0xFF1ED760) else Color(0xFF202923)) {
+                                            Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(type, color = if (searchType == type) Color(0xFF07140B) else Color.White) }
                                         }
                                     }
+                                }
+                            }
+                            LazyColumn(Modifier.weight(1f)) {
+                                if (searchQuery.isNotBlank()) {
+                                    if (audiobookMode) {
+                                        val filtered = audiobookTracks.filter { it.name.contains(searchQuery, true) }
+                                        itemsIndexed(filtered) { _, track ->
+                                            Row(Modifier.fillMaxWidth().clickable {
+                                                val group = filtered.filter { it.name.substringBeforeLast(" · ") == track.name.substringBeforeLast(" · ") }
+                                                val pos = group.indexOf(track)
+                                                audiobookController?.let { p ->
+                                                    val media = group.map { item -> MediaItem.Builder().setUri(Uri.parse(item.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).build()).build() }
+                                                    p.setMediaItems(media, pos.coerceAtLeast(0), 0); p.prepare(); p.play()
+                                                }
+                                            }.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(track.name.substringAfterLast(" · "), color = Color.White) }
+                                        }
+                                    } else when (searchType) {
+                                        "Künstler" -> {
+                                            val results = cloudTracks.map { artistOf(it) }.distinct().filter { it.contains(searchQuery, true) }.sortedBy { it.lowercase() }
+                                            itemsIndexed(results) { _, artist ->
+                                                Row(Modifier.fillMaxWidth().clickable { selectedArtist = artist; selectedArtistAlbum = null }.padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                    Surface(Modifier.size(44.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760)) } }
+                                                    Spacer(Modifier.width(12.dp)); Text(artist, color = Color.White)
+                                                }
+                                            }
+                                        }
+                                        "Album" -> {
+                                            val results = cloudTracks.filter { albumOf(it).contains(searchQuery, true) }.groupBy { artistOf(it) to albumOf(it) }.toList().sortedBy { it.first.second.lowercase() }
+                                            itemsIndexed(results) { _, entry ->
+                                                val artist = entry.first.first; val album = entry.first.second
+                                                Row(Modifier.fillMaxWidth().clickable { selectedArtist = artist; selectedArtistAlbum = album }.padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                    Surface(Modifier.size(44.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Default.Album, null, tint = Color(0xFF1ED760)) } }
+                                                    Spacer(Modifier.width(12.dp)); Column { Text(album, color = Color.White); Text(artist, color = Color.LightGray, style = MaterialTheme.typography.bodySmall) }
+                                                }
+                                            }
+                                        }
+                                        else -> {
+                                            val filtered = cloudTracks.filter { it.name.substringAfterLast(" · ").contains(searchQuery, true) || it.name.contains(searchQuery, true) }
+                                            itemsIndexed(filtered) { _, track ->
+                                                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                    Row(Modifier.weight(1f).clickable { playCloud(cloudTracks.indexOf(track)) }.padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                        Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp))
+                                                        Column { Text(track.name.substringAfterLast(" · "), color = Color.White); Text(artistOf(track) + " · " + albumOf(track), color = Color.LightGray, style = MaterialTheme.typography.bodySmall) }
+                                                    }
+                                                    Box {
+                                                        var expanded by remember(track.id) { mutableStateOf(false) }
+                                                        IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, "Weitere Optionen", tint = Color.White) }
+                                                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                                            DropdownMenuItem(text = { Text("Zu Playlist hinzufügen") }, onClick = { expanded = false; selectedTrackForPlaylist = track })
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    item { Text("Suchbegriff eingeben, um Künstler, Alben oder Titel zu finden.", color = Color.LightGray, modifier = Modifier.padding(12.dp)) }
                                 }
                             }
                         }
