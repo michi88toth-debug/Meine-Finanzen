@@ -668,60 +668,72 @@ fun PlayerScreen() {
                         }
                     }
                     else -> {
-                        Column(Modifier.weight(1f).fillMaxWidth()) {
-                            Button(enabled = !(if (audiobookMode) audiobookBusy else busy), onClick = {
-                                folderTargetAudiobook = audiobookMode
-                                scope.launch {
-                                    val isBook = audiobookMode
-                                    if (busy || audiobookBusy) return@launch
-                                    if (!ctx.getSharedPreferences("cm_onedrive", 0).contains("refresh_token")) {
-                                        status = "Microsoft-Anmeldung wird geöffnet …"
-                                        try { oneDrive.signIn(); status = "Anmeldung erfolgreich. Tippe erneut, um deinen Ordner auszuwählen." }
-                                        catch (e: Exception) { status = e.message ?: e.javaClass.simpleName }
-                                    } else {
-                                        try {
-                                            status = "OneDrive-Ordner werden geladen …"
-                                            folderStack = listOf(null to "OneDrive")
-                                            folders = oneDrive.listFolders()
-                                            folderDialog = true
-                                            status = "Bitte " + (if (isBook) "Hörbuch-" else "Musik-") + "Ordner auswählen."
-                                        } catch (e: Exception) { status = (e.message ?: e.javaClass.simpleName) }
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (busy || audiobookBusy) {
+                                val scanPrefs = ctx.getSharedPreferences(if (audiobookMode) "cm_audiobook_scan" else "cm_scan", 0)
+                                val count = scanPrefs.getInt("count", 0)
+                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2922)), shape = RoundedCornerShape(18.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                                        Text("OneDrive-Scan läuft …", color = Color.White)
+                                        Spacer(Modifier.height(8.dp))
+                                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFF1ED760))
+                                        Text("$count Titel gefunden", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
-                            }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(18.dp)) {
-                                Icon(Icons.Default.Cloud, null); Text(if (if (audiobookMode) audiobookBusy else busy) "Wird geladen …" else if (audiobookMode) "Hörbuchordner hinzufügen" else "OneDrive-Ordner auswählen")
                             }
                             if (!audiobookMode) {
-                                OutlinedButton(onClick = { filePicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) { Text("Einzelne Musikdateien öffnen") }
-                                OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) { Text("Geräteordner auswählen") }
-                                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    TextButton(onClick = { selectedTrackIds = if (selectedTrackIds.size == cloudTracks.size) emptySet() else cloudTracks.map { it.id }.toSet() }) { Text("Alle markieren", color = Color(0xFF1ED760)) }
-                                    TextButton(enabled = selectedTrackIds.isNotEmpty(), onClick = { playlistName = ""; showCreatePlaylist = true }) { Text("Playlist erstellen", color = Color(0xFF1ED760)) }
-                                }
-                                playlists.forEach { (name, ids) ->
-                                    Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { activePlaylist = name }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
-                                        Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.QueueMusic, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(10.dp)); Text(name, color = Color.White, modifier = Modifier.weight(1f)); Text("${ids.size} Titel", color = Color.LightGray) }
-                                    }
-                                }
-                            } else OutlinedButton(onClick = { showSleepTimer = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) { Text("Sleeptimer einstellen") }
-                            Spacer(Modifier.height(8.dp))
-                            Text(status, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                            Text(if (audiobookMode) "${audiobookTracks.size} Hörbuchtitel" else "${cloudTracks.size + names.size} Musiktitel", color = Color(0xFF1ED760), modifier = Modifier.padding(vertical = 8.dp))
-                            LazyColumn(Modifier.weight(1f)) {
-                                if (audiobookMode) {
-                                    itemsIndexed(audiobookTracks) { _, track ->
-                                        Row(Modifier.fillMaxWidth().clickable { val group = audiobookTracks.filter { it.name.substringBeforeLast(" · ") == track.name.substringBeforeLast(" · ") }; val pos = group.indexOf(track); audiobookController?.let { p -> val media = group.map { item -> MediaItem.Builder().setUri(Uri.parse(item.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).build()).build() }; p.setMediaItems(media, pos, 0); p.prepare(); p.play() } }.padding(10.dp)) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(10.dp)); Text(track.name.substringAfterLast(" · "), color = Color.White) }
-                                    }
-                                } else {
-                                    itemsIndexed(cloudTracks) { index, track ->
-                                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                            Checkbox(checked = selectedTrackIds.contains(track.id), onCheckedChange = { selectedTrackIds = if (it) selectedTrackIds + track.id else selectedTrackIds - track.id })
-                                            Text(track.name, color = Color.White, modifier = Modifier.weight(1f).clickable { playCloud(index) }.padding(8.dp))
+                                Text("KÜNSTLER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
+                                val artists = cloudTracks.map { artistOf(it) }.distinct().sortedBy { it.lowercase() }
+                                if (artists.isEmpty()) Text("Noch keine Künstler – verbinde OneDrive über das Menü.", color = Color.LightGray)
+                                artists.forEach { artist ->
+                                    Surface(Modifier.fillMaxWidth().clickable { selectedArtist = artist; showArtistAlbums = false }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
+                                        Row(Modifier.padding(13.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Surface(Modifier.size(38.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760)) } }
+                                            Spacer(Modifier.width(12.dp)); Text(artist, color = Color.White, modifier = Modifier.weight(1f)); Text("›", color = Color.LightGray)
                                         }
                                     }
-                                    itemsIndexed(names) { index, name -> Text(name, color = Color.White, modifier = Modifier.fillMaxWidth().clickable { controller?.let { p -> p.setMediaItems(songs.map { MediaItem.fromUri(it) }, index, 0); p.prepare(); p.play(); current = name } }.padding(10.dp)) }
                                 }
+                                Text("ALBEN", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
+                                val albums = cloudTracks.map { albumOf(it) }.distinct().filter { it.isNotBlank() }.sortedBy { it.lowercase() }
+                                if (albums.isEmpty()) Text("Noch keine Alben vorhanden.", color = Color.LightGray)
+                                albums.forEach { album ->
+                                    Surface(Modifier.fillMaxWidth().clickable {
+                                        val tracks = cloudTracks.filter { albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
+                                        controller?.let { player ->
+                                            val media = tracks.map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artistOf(track)).setAlbumTitle(album).build()).build() }
+                                            player.setMediaItems(media); player.prepare(); player.play(); current = album; homeTab = 0
+                                        }
+                                    }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
+                                        Row(Modifier.padding(13.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Icon(Icons.Default.Album, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(album, color = Color.White, modifier = Modifier.weight(1f)); Text("›", color = Color.LightGray)
+                                        }
+                                    }
+                                }
+                                Text("PLAYLISTS", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
+                                val orderedPlaylists = playlists.entries.sortedBy { it.key.lowercase() }
+                                if (orderedPlaylists.isEmpty()) Text("Noch keine Playlists erstellt.", color = Color.LightGray)
+                                orderedPlaylists.forEach { (name, ids) ->
+                                    Surface(Modifier.fillMaxWidth().clickable { activePlaylist = name }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
+                                        Row(Modifier.padding(13.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Icon(Icons.Default.QueueMusic, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(name, color = Color.White, modifier = Modifier.weight(1f)); Text("${ids.size} Titel", color = Color.LightGray)
+                                        }
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    TextButton(onClick = { selectedTrackIds = cloudTracks.map { it.id }.toSet(); homeTab = 1 }) { Text("Alle Titel markieren", color = Color(0xFF1ED760)) }
+                                    TextButton(enabled = selectedTrackIds.isNotEmpty(), onClick = { playlistName = ""; showCreatePlaylist = true }) { Text("Playlist erstellen", color = Color(0xFF1ED760)) }
+                                }
+                            } else {
+                                Text("HÖRBÜCHER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
+                                val books = audiobookTracks.map { it.name.substringBeforeLast(" · ") }.distinct().sortedBy { it.lowercase() }
+                                books.forEach { album ->
+                                    Surface(Modifier.fillMaxWidth().clickable { selectedAudiobookAlbum = album }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
+                                        Row(Modifier.padding(13.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(album.substringAfterLast("/"), color = Color.White) }
+                                    }
+                                }
+                                if (books.isEmpty()) Text("Noch keine Hörbücher – verbinde OneDrive über das Menü.", color = Color.LightGray)
                             }
+                            Text(status, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
