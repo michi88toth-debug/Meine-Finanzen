@@ -71,7 +71,7 @@ fun PlayerScreen() {
         songs = merged.map { it.first }
         names = merged.map { it.second }
         prefs.edit().putStringSet("song_uris", old).apply()
-        status = if (added > 0) "$" + added + " Titel hinzugefügt · " + merged.size + " insgesamt" else "Diese Titel sind bereits in der Liste."
+        status = if (added > 0) added.toString() + " Titel hinzugefügt · " + merged.size + " insgesamt" else "Diese Titel sind bereits in der Liste."
     }
 
     val filePicker = androidx.activity.compose.rememberLauncherForActivityResult(
