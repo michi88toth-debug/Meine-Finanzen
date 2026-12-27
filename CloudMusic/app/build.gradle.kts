@@ -1,5 +1,51 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
-android { namespace = "ch.cloudmusic.app"; compileSdk = 35; defaultConfig { applicationId = "ch.cloudmusic.app"; minSdk = 26; targetSdk = 35; versionCode = 2; versionName = "0.2.0" }; compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = "17" }; buildFeatures { compose = true } }
+
+val signingStorePassword = System.getenv("CLOUDMUSIC_KEYSTORE_PASSWORD")
+val signingKeyAlias = System.getenv("CLOUDMUSIC_KEY_ALIAS")
+val signingKeyPassword = System.getenv("CLOUDMUSIC_KEY_PASSWORD")
+val signingKeystore = file("cloudmusic-upload.jks")
+val hasStableSigning = signingKeystore.exists() &&
+    !signingStorePassword.isNullOrBlank() &&
+    !signingKeyAlias.isNullOrBlank() &&
+    !signingKeyPassword.isNullOrBlank()
+
+android {
+    namespace = "ch.cloudmusic.app"
+    compileSdk = 35
+    defaultConfig {
+        applicationId = "ch.cloudmusic.app"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 3
+        versionName = "0.3.0"
+    }
+    signingConfigs {
+        if (hasStableSigning) {
+            create("stable") {
+                storeFile = signingKeystore
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (hasStableSigning) signingConfig = signingConfigs.getByName("stable")
+        }
+        release {
+            if (hasStableSigning) signingConfig = signingConfigs.getByName("stable")
+            isMinifyEnabled = false
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures { compose = true }
+}
+
 dependencies {
  implementation(platform("androidx.compose:compose-bom:2024.12.01"))
  implementation("androidx.activity:activity-compose:1.10.0")
