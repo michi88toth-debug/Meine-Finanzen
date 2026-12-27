@@ -709,7 +709,7 @@ fun CrashReportScreen(crashText: String) {
                 Text("Fehlertext kopieren")
             }
             Text("Fehlerprotokoll:", color = Color(0xFF1ED760))
-            androidx.compose.foundation.text.SelectionContainer {
+            androidx.compose.foundation.text.selection.SelectionContainer {
                 Text(crashText, color = Color.White, style = MaterialTheme.typography.bodySmall)
             }
         }
