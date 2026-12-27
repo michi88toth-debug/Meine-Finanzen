@@ -128,7 +128,8 @@ fun PlayerScreen() {
     var menuExpanded by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
     var showRepeatOptions by remember { mutableStateOf(false) }
-    var sleepMinutes by remember { mutableIntStateOf(45) }
+    var sleepMinutes by remember { mutableIntStateOf(30) }
+    var sleepRemainingMs by remember { mutableLongStateOf(0L) }
     var rewindMinutes by remember { mutableIntStateOf(5) }
     var showResumePrompt by remember { mutableStateOf(false) }
     var selectedAudiobookAlbum by remember { mutableStateOf<String?>(null) }
@@ -333,7 +334,10 @@ fun PlayerScreen() {
     LaunchedEffect(audiobookMode) {
         while (true) {
             val prefsName = if (audiobookMode) "cm_audiobooks" else "cm_sleep"
-            if (ctx.getSharedPreferences(prefsName, 0).getBoolean("sleep_expired", false)) showResumePrompt = true
+            val prefs = ctx.getSharedPreferences(prefsName, 0)
+            if (prefs.getBoolean("sleep_expired", false)) showResumePrompt = true
+            val deadline = prefs.getLong("sleep_deadline", 0L)
+            sleepRemainingMs = (deadline - System.currentTimeMillis()).coerceAtLeast(0L)
             delay(1000)
         }
     }
@@ -604,38 +608,61 @@ fun PlayerScreen() {
         )
     }
     if (showSleepTimer) {
+        val prefsName = if (audiobookMode) "cm_audiobooks" else "cm_sleep"
+        val remaining = (ctx.getSharedPreferences(prefsName, 0).getLong("sleep_deadline", 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
+        val active = remaining > 0L
         AlertDialog(
             onDismissRequest = { showSleepTimer = false },
             title = { Text("Sleeptimer") },
             text = {
-                Column {
-                    Text("Player nach $sleepMinutes Minuten anhalten")
-                    Slider(value = sleepMinutes.toFloat(), onValueChange = { sleepMinutes = it.toInt().coerceIn(1, 720) }, valueRange = 1f..720f)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (active) {
+                        Text("Restzeit: ${remaining / 60000L} min ${(remaining % 60000L) / 1000L} sec", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleMedium)
+                    } else {
+                        Text("Player nach $sleepMinutes Minuten anhalten")
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf(10, 15, 30, 60).forEach { minutes ->
+                            TextButton(onClick = { sleepMinutes = minutes }, modifier = Modifier.weight(1f)) {
+                                Text(if (minutes == 60) "1h" else "$minutes min", color = if (sleepMinutes == minutes) Color(0xFF1ED760) else Color.White, maxLines = 1)
+                            }
+                        }
+                    }
+                    Text("Eigene Zeit: $sleepMinutes Minuten", color = Color.LightGray)
+                    Slider(value = sleepMinutes.toFloat(), onValueChange = { sleepMinutes = it.toInt().coerceIn(1, 90) }, valueRange = 1f..90f)
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val service = if (audiobookMode) AudiobookPlaybackService::class.java else PlaybackService::class.java
-                    ctx.startService(Intent(ctx, service).setAction(AudiobookPlaybackService.ACTION_START_TIMER).putExtra(AudiobookPlaybackService.EXTRA_MINUTES, sleepMinutes))
-                    showSleepTimer = false
-                    status = "Sleeptimer auf $sleepMinutes Minuten gestellt."
-                }) { Text("Starten") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (active) TextButton(onClick = {
+                        val service = if (audiobookMode) AudiobookPlaybackService::class.java else PlaybackService::class.java
+                        ctx.startService(Intent(ctx, service).setAction(AudiobookPlaybackService.ACTION_CANCEL_TIMER))
+                        sleepRemainingMs = 0L
+                        showSleepTimer = false
+                    }) { Text("Deaktivieren", color = Color(0xFFFF6B6B)) }
+                    TextButton(onClick = {
+                        val service = if (audiobookMode) AudiobookPlaybackService::class.java else PlaybackService::class.java
+                        ctx.startService(Intent(ctx, service).setAction(AudiobookPlaybackService.ACTION_START_TIMER).putExtra(AudiobookPlaybackService.EXTRA_MINUTES, sleepMinutes))
+                        showSleepTimer = false
+                        status = "Sleeptimer auf $sleepMinutes Minuten gestellt."
+                    }) { Text(if (active) "Neu starten" else "Starten", color = Color(0xFF1ED760)) }
+                }
             },
-            dismissButton = { TextButton(onClick = { showSleepTimer = false }) { Text("Abbrechen") } }
+            dismissButton = { TextButton(onClick = { showSleepTimer = false }) { Text("Schliessen") } }
         )
     }
     if (showResumePrompt) {
         val prefsName = if (audiobookMode) "cm_audiobooks" else "cm_sleep"
         AlertDialog(
             onDismissRequest = {
-                ctx.getSharedPreferences(prefsName, 0).edit().putBoolean("sleep_expired", false).apply()
+                ctx.getSharedPreferences(prefsName, 0).edit().putBoolean("sleep_expired", false).putLong("sleep_deadline", 0L).apply()
                 showResumePrompt = false
             },
             title = { Text("Sleeptimer abgelaufen") },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Möchtest du beim Fortsetzen etwas zurückspringen?")
-                    Text("$rewindMinutes Minuten zurück")
+                    Text("$rewindMinutes Minuten zurück", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleMedium)
                     Slider(value = rewindMinutes.toFloat(), onValueChange = { rewindMinutes = it.toInt().coerceIn(0, 60) }, valueRange = 0f..60f)
                 }
             },
@@ -643,15 +670,15 @@ fun PlayerScreen() {
                 TextButton(onClick = {
                     val active = if (audiobookMode) audiobookController else controller
                     active?.let { it.seekTo((it.currentPosition - rewindMinutes * 60_000L).coerceAtLeast(0L)) }
-                    ctx.getSharedPreferences(prefsName, 0).edit().putBoolean("sleep_expired", false).apply()
+                    ctx.getSharedPreferences(prefsName, 0).edit().putBoolean("sleep_expired", false).putLong("sleep_deadline", 0L).apply()
                     showResumePrompt = false
-                }) { Text("Bestätigen") }
+                }) { Text("Bestätigen", color = Color(0xFF1ED760)) }
             },
             dismissButton = {
                 TextButton(onClick = {
-                    ctx.getSharedPreferences(prefsName, 0).edit().putBoolean("sleep_expired", false).apply()
+                    ctx.getSharedPreferences(prefsName, 0).edit().putBoolean("sleep_expired", false).putLong("sleep_deadline", 0L).apply()
                     showResumePrompt = false
-                }) { Text("Abbrechen") }
+                }) { Text("Nicht zurückspringen") }
             }
         )
     }
