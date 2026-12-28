@@ -1,3 +1,4 @@
+# Rebuild trigger for the latest Tothify Android Auto and album UI updates
 name: CloudMusic Android APK
 on:
   workflow_dispatch:
