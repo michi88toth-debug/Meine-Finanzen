@@ -474,5 +474,25 @@ class AudiobookArtworkManager(context: Context) {
     private fun key(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.trim().lowercase().toByteArray()).take(12).joinToString("") { "%02x".format(it) }
     private fun normal(value: String): String = value.trim().lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
+    private fun matchScore(left: String, right: String): Double {
+        val x = normal(left)
+        val y = normal(right)
+        if (x.isBlank() || y.isBlank()) return 0.0
+        if (x == y) return 1.0
+        if (x.startsWith(y) || y.startsWith(x) || x.contains(y) || y.contains(x)) {
+            return minOf(x.length, y.length).toDouble() / maxOf(x.length, y.length)
+        }
+        val previous = IntArray(y.length + 1) { it }
+        for (i in x.indices) {
+            var diagonal = previous[0]
+            previous[0] = i + 1
+            for (j in y.indices) {
+                val above = previous[j + 1]
+                previous[j + 1] = minOf(previous[j + 1] + 1, previous[j] + 1, diagonal + if (x[i] == y[j]) 0 else 1)
+                diagonal = above
+            }
+        }
+        return 1.0 - previous[y.length].toDouble() / maxOf(x.length, y.length)
+    }
     private fun enc(value: String): String = java.net.URLEncoder.encode(value, "UTF-8")
 }
