@@ -518,9 +518,18 @@ fun PlayerScreen() {
         return if (parts.size >= 2) parts[parts.size - 2] else parts.firstOrNull() ?: "Unbekannter Interpret"
     }
     fun albumOf(track: CloudTrack): String = track.name.substringBeforeLast(" · ", "").substringAfterLast("/")
-    // Cache the artist index until the library actually changes.
-    val musicArtists = remember(cloudTracks) {
-        cloudTracks.map { artistOf(it) }.distinct().sortedBy { it.lowercase() }
+    // Build the artist index away from the UI thread. Large libraries used to
+    // freeze the first recomposition immediately after the database was loaded.
+    var musicArtists by remember { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(cloudTracks) {
+        val snapshot = cloudTracks
+        musicArtists = withContext(Dispatchers.Default) {
+            snapshot.asSequence()
+                .map { artistOf(it) }
+                .distinct()
+                .sortedBy { it.lowercase() }
+                .toList()
+        }
     }
     fun recordRecentArtist(artist: String) {
         recentArtists = (listOf(artist) + recentArtists.filterNot { it.equals(artist, true) }).take(20)
