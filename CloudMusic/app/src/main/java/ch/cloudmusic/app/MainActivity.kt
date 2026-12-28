@@ -50,6 +50,8 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -94,6 +96,29 @@ fun PlayerScreen() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val oneDrive = remember { OneDriveClient(ctx) }
+    val offlineStorage = remember { OfflineStorage(ctx) }
+    var offlineCollections by remember { mutableStateOf(offlineStorage.collections()) }
+    var offlineBusyKey by remember { mutableStateOf<String?>(null) }
+    fun refreshOfflineCollections() { offlineCollections = offlineStorage.collections() }
+    fun toggleOfflineCollection(key: String, kind: String, title: String, tracks: List<CloudTrack>) {
+        if (offlineBusyKey != null) return
+        scope.launch {
+            offlineBusyKey = key
+            try {
+                if (offlineStorage.isSaved(key)) {
+                    offlineStorage.remove(key)
+                    status = "Offline-Speicherung entfernt: $title"
+                } else {
+                    status = "Lade «$title» für die Offline-Wiedergabe …"
+                    offlineStorage.download(key, kind, title, tracks) { done, total -> status = "Offline-Download «$title»: $done / $total Titel" }
+                    status = "«$title» ist jetzt offline verfügbar."
+                }
+                refreshOfflineCollections()
+            } catch (e: Exception) { status = "Offline-Download fehlgeschlagen: ${e.message ?: "Unbekannter Fehler"}" }
+            finally { offlineBusyKey = null }
+        }
+    }
+    fun offlineUri(track: CloudTrack): Uri = offlineStorage.uriFor(track.id) ?: Uri.parse(track.streamUrl)
     var songs by remember { mutableStateOf(listOf<Uri>()) }
     var names by remember { mutableStateOf(listOf<String>()) }
     var cloudTracks by remember { mutableStateOf(listOf<CloudTrack>()) }
@@ -428,7 +453,7 @@ fun PlayerScreen() {
         singleTrackDisplay = false
         val matches = cloudTracks.filter { artistOf(it).equals(artist, true) }.shuffled()
         val player = controller ?: return
-        val media = matches.map { track -> MediaItem.Builder().setMediaId(track.id).setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(albumOf(track)).build()).build() }
+        val media = matches.map { track -> MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(albumOf(track)).build()).build() }
         stopOtherPlayer(false); player.setMediaItems(media); player.prepare(); player.play(); recordRecentArtist(artist); current = "Zufallswiedergabe · " + artist; selectedArtist = null
     }
     fun playArtistAlbumTrack(artist: String, album: String, selectedTrack: CloudTrack) {
@@ -436,7 +461,7 @@ fun PlayerScreen() {
         val tracks = cloudTracks.filter { artistOf(it).equals(artist, true) && albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
         val start = tracks.indexOfFirst { it.id == selectedTrack.id }.coerceAtLeast(0)
         val player = controller ?: return
-        val media = tracks.map { track -> MediaItem.Builder().setMediaId(track.id).setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(album).build()).build() }
+        val media = tracks.map { track -> MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(album).build()).build() }
         stopOtherPlayer(false); player.setMediaItems(media, start, 0); player.prepare(); player.play(); recordRecentArtist(artist); current = selectedTrack.name.substringAfterLast(" · ")
     }
     fun playPlaylistTrack(playlistName: String, selectedTrackId: String) {
@@ -446,7 +471,7 @@ fun PlayerScreen() {
         val start = tracks.indexOfFirst { it.id == selectedTrackId }.coerceAtLeast(0)
         val player = controller ?: run { status = "Player startet noch."; return }
         val media = tracks.map { track ->
-            MediaItem.Builder().setMediaId(track.id).setUri(Uri.parse(track.streamUrl)).setMediaMetadata(
+            MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(
                 MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artistOf(track)).setAlbumTitle(albumOf(track)).build()
             ).build()
         }
@@ -469,7 +494,7 @@ fun PlayerScreen() {
         if (group.isEmpty()) return
         val start = group.indexOfFirst { it.id == selectedTrackId }.coerceAtLeast(0)
         audiobookController?.let { p ->
-            val media = group.map { item -> MediaItem.Builder().setMediaId(item.id).setUri(Uri.parse(item.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).setAlbumTitle(volumeKey.substringAfterLast("/")).build()).build() }
+            val media = group.map { item -> MediaItem.Builder().setMediaId(item.id).setUri(offlineUri(item)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).setAlbumTitle(volumeKey.substringAfterLast("/")).build()).build() }
             stopOtherPlayer(true); p.setMediaItems(media, start, positionMs.coerceAtLeast(0L)); p.prepare(); p.play()
         }
     }
@@ -505,7 +530,7 @@ fun PlayerScreen() {
         val queue = if (continueArtist) listOf(selectedTrack) + cloudTracks.filter { it.id != selectedTrack.id && artistOf(it).equals(artist, true) }.shuffled() else listOf(selectedTrack)
         val media = queue.map { track ->
             val metadata = MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artistOf(track)).setAlbumTitle(albumOf(track)).build()
-            MediaItem.Builder().setMediaId(track.id).setUri(Uri.parse(track.streamUrl)).setMediaMetadata(metadata).build()
+            MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(metadata).build()
         }
         stopOtherPlayer(false); player.setMediaItems(media, 0, 0); player.prepare(); player.play()
         current = selectedTrack.name.substringAfterLast(" · ")
@@ -886,7 +911,13 @@ fun PlayerScreen() {
                         } else {
                             val album = selectedArtistAlbum!!
                             val tracks = cloudTracks.filter { artistOf(it).equals(artist, true) && albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
-                            Text(album, color = Color.White, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(vertical = 8.dp))
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text(album, color = Color.White, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+                                val offlineKey = "music_album:" + artist + "|||" + album
+                                IconButton(enabled = offlineBusyKey == null, onClick = { toggleOfflineCollection(offlineKey, "music_album", artist + " · " + album, tracks) }) {
+                                    Icon(if (offlineStorage.isSaved(offlineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline, contentDescription = if (offlineStorage.isSaved(offlineKey)) "Album offline entfernen" else "Album herunterladen", tint = Color(0xFF1ED760))
+                                }
+                            }
                             LazyColumn(Modifier.weight(1f)) {
                                 itemsIndexed(tracks) { _, track ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -971,6 +1002,26 @@ fun PlayerScreen() {
                                     Text(p.getInt("count", 0).toString() + " Hörbuchtitel gefunden", color = Color.LightGray)
                                 }
                             }
+                            val visibleOffline = offlineCollections.filter { if (audiobookMode) it.kind == "audiobook" else it.kind == "music_album" || it.kind == "music_playlist" }
+                            Text("OFFLINE VERFÜGBAR", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
+                            if (visibleOffline.isEmpty()) Text("Noch keine Downloads gespeichert.", color = Color.LightGray)
+                            visibleOffline.forEach { saved ->
+                                Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp), color = Color(0xFF1B241E), shape = RoundedCornerShape(14.dp)) {
+                                    Row(Modifier.padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f).clickable {
+                                            when (saved.kind) {
+                                                "audiobook" -> { selectedAudiobookAlbum = saved.key.removePrefix("audiobook:"); selectedAudiobookVolume = null; homeTab = 2 }
+                                                "music_playlist" -> { activePlaylist = saved.title; homeTab = 2 }
+                                                "music_album" -> { val pair = saved.key.removePrefix("music_album:"); selectedArtist = pair.substringBefore("|||"); selectedArtistAlbum = pair.substringAfter("|||"); homeTab = 2 }
+                                            }
+                                        }) {
+                                            Text(saved.title, color = Color.White)
+                                            Text(if (saved.kind == "music_playlist") "Playlist" else if (saved.kind == "audiobook") "Hörbuch" else "Album", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        IconButton(enabled = offlineBusyKey == null, onClick = { scope.launch { offlineStorage.remove(saved.key); refreshOfflineCollections() } }) { Icon(Icons.Default.Delete, "Offline-Download entfernen", tint = Color(0xFFFF6B6B)) }
+                                    }
+                                }
+                            }
                         }
                     }
                     1 -> {
@@ -998,7 +1049,7 @@ fun PlayerScreen() {
                                                 val group = filtered.filter { it.name.substringBeforeLast(" · ") == track.name.substringBeforeLast(" · ") }
                                                 val pos = group.indexOf(track)
                                                 audiobookController?.let { p ->
-                                                    val media = group.map { item -> MediaItem.Builder().setMediaId(item.id).setUri(Uri.parse(item.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).build()).build() }
+                                                    val media = group.map { item -> MediaItem.Builder().setMediaId(item.id).setUri(offlineUri(item)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).build()).build() }
                                                     stopOtherPlayer(true); p.setMediaItems(media, pos.coerceAtLeast(0), 0); p.prepare(); p.play()
                                                 }
                                             }.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -1071,6 +1122,11 @@ fun PlayerScreen() {
                                 val ids = if (playlistEditMode) draftPlaylistIds else playlists[playlist].orEmpty()
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Text(playlist, color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                                    val playlistOfflineKey = "music_playlist:" + playlist
+                                    val playlistTracks = playlists[playlist].orEmpty().mapNotNull { id -> cloudTracks.firstOrNull { it.id == id } }
+                                    IconButton(enabled = offlineBusyKey == null, onClick = { toggleOfflineCollection(playlistOfflineKey, "music_playlist", playlist, playlistTracks) }) {
+                                        Icon(if (offlineStorage.isSaved(playlistOfflineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline, contentDescription = if (offlineStorage.isSaved(playlistOfflineKey)) "Playlist offline entfernen" else "Playlist herunterladen", tint = Color(0xFF1ED760))
+                                    }
                                     IconButton(onClick = { renamePlaylistName = playlist; showRenamePlaylist = true }) { Icon(Icons.Default.Edit, "Umbenennen", tint = Color.White) }
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -1138,6 +1194,11 @@ fun PlayerScreen() {
                                         Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp), color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
                                             Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                                 Row(Modifier.weight(1f).clickable { selectedAudiobookAlbum = book; selectedAudiobookVolume = null }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(book.substringAfterLast("/"), color = Color.White) }
+                                                val bookOfflineKey = "audiobook:" + book
+                                                val bookTracks = audiobookTracks.filter { audiobookBookKey(it) == book }.sortedBy { it.name.lowercase() }
+                                                IconButton(enabled = offlineBusyKey == null, onClick = { toggleOfflineCollection(bookOfflineKey, "audiobook", book.substringAfterLast("/"), bookTracks) }) {
+                                                    Icon(if (offlineStorage.isSaved(bookOfflineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline, contentDescription = if (offlineStorage.isSaved(bookOfflineKey)) "Hörbuch offline entfernen" else "Hörbuch herunterladen", tint = Color(0xFF1ED760))
+                                                }
                                                 IconButton(onClick = { favoriteAudiobooks = if (favoriteAudiobooks.contains(book)) favoriteAudiobooks - book else favoriteAudiobooks + book; ctx.getSharedPreferences("cm_audiobooks", 0).edit().putStringSet("favorite_books", favoriteAudiobooks).apply() }) { Icon(if (favoriteAudiobooks.contains(book)) Icons.Default.Star else Icons.Default.StarBorder, "Hörbuchfavorit", tint = Color(0xFFFFD54F)) }
                                             }
                                         }
