@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
@@ -21,6 +22,7 @@ private data class CarTrack(val id: String, val name: String, val url: String) {
     val album: String get() = path.substringAfterLast("/")
 }
 
+@OptIn(UnstableApi::class)
 internal class TothifyCarLibrary(private val context: Context, private val audiobooks: Boolean) :
     MediaLibraryService.MediaLibrarySession.Callback {
 
