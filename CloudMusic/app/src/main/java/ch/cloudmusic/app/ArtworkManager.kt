@@ -261,7 +261,7 @@ class ArtworkManager(context: Context) {
         // Ignore a release year appended in brackets to a folder/album title,
         // e.g. "Greatest Hits (2014)" versus "Greatest Hits".
         fun withoutBracketedYear(value: String): String = value.replace(
-            Regex("""\\s*[\\(\\[\\{（【]\\s*(?:19|20)\\d{2}\\s*[\\)\\]\\}）】]"""),
+            Regex("""\s*[\(\[\{（【]\s*(?:19|20)\d{2}\s*[\)\]\}）】]"""),
             ""
         )
         val x = normal(withoutBracketedYear(left))
@@ -484,7 +484,7 @@ class AudiobookArtworkManager(context: Context) {
         // Ignore a release year appended in brackets to a folder/album title,
         // e.g. "Greatest Hits (2014)" versus "Greatest Hits".
         fun withoutBracketedYear(value: String): String = value.replace(
-            Regex("""\\s*[\\(\\[\\{（【]\\s*(?:19|20)\\d{2}\\s*[\\)\\]\\}）】]"""),
+            Regex("""\s*[\(\[\{（【]\s*(?:19|20)\d{2}\s*[\)\]\}）】]"""),
             ""
         )
         val x = normal(withoutBracketedYear(left))
