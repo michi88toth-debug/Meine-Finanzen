@@ -1151,7 +1151,6 @@ fun PlayerScreen() {
                                     }
                                 }
                             }
-                            }
                         }
                     }
                 } else when (homeTab) {
