@@ -202,9 +202,12 @@ class ArtworkManager(context: Context) {
             val data = json.optJSONArray("data") ?: continue
             for (i in 0 until data.length()) {
                 val item = data.optJSONObject(i) ?: continue
-                val titleMatches = normal(item.optString("title")) == normal(album)
-                val artistMatches = normal(item.optJSONObject("artist")?.optString("name").orEmpty()) == normal(artist)
-                if (titleMatches && artistMatches) {
+                val titleScore = matchScore(item.optString("title"), album)
+                val artistScore = matchScore(item.optJSONObject("artist")?.optString("name").orEmpty(), artist)
+                // Accept small catalogue spelling differences (punctuation, subtitles,
+                // alternate spacing and minor title variations), while keeping a high
+                // threshold and checking the artist to avoid unrelated covers.
+                if (titleScore >= 0.86 && artistScore >= 0.82) {
                     val image = item.optString("cover_medium").takeIf { it.startsWith("https://") }
                         ?: item.optString("cover_small").takeIf { it.startsWith("https://") }
                     val date = item.optString("release_date").takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
@@ -254,6 +257,26 @@ class ArtworkManager(context: Context) {
     private fun key(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.trim().lowercase().toByteArray()).take(12).joinToString("") { "%02x".format(it) }
     private fun normal(value: String): String = value.trim().lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
+    private fun matchScore(left: String, right: String): Double {
+        val x = normal(left)
+        val y = normal(right)
+        if (x.isBlank() || y.isBlank()) return 0.0
+        if (x == y) return 1.0
+        if (x.startsWith(y) || y.startsWith(x) || x.contains(y) || y.contains(x)) {
+            return minOf(x.length, y.length).toDouble() / maxOf(x.length, y.length)
+        }
+        val previous = IntArray(y.length + 1) { it }
+        for (i in x.indices) {
+            var diagonal = previous[0]
+            previous[0] = i + 1
+            for (j in y.indices) {
+                val above = previous[j + 1]
+                previous[j + 1] = minOf(previous[j + 1] + 1, previous[j] + 1, diagonal + if (x[i] == y[j]) 0 else 1)
+                diagonal = above
+            }
+        }
+        return 1.0 - previous[y.length].toDouble() / maxOf(x.length, y.length)
+    }
     private fun enc(value: String): String = java.net.URLEncoder.encode(value, "UTF-8")
 }
 
@@ -367,39 +390,58 @@ class AudiobookArtworkManager(context: Context) {
 
     // Google Books is a public catalogue search, not an Audible/BookBeat account scraper.
     private fun searchGoogleBooks(book: Book): String? {
-        val q = "intitle:${book.title}" + if (book.author.isNotBlank()) " inauthor:${book.author}" else ""
-        val json = getJson("https://www.googleapis.com/books/v1/volumes?q=" + enc(q) + "&maxResults=10")
-            ?: return null
-        val items = json.optJSONArray("items") ?: return null
-        for (i in 0 until items.length()) {
-            val info = items.optJSONObject(i)?.optJSONObject("volumeInfo") ?: continue
-            if (normal(info.optString("title")) != normal(book.title)) continue
-            val authors = info.optJSONArray("authors")
-            if (book.author.isNotBlank() && (authors == null ||
-                (0 until authors.length()).none { normal(authors.optString(it)) == normal(book.author) })) continue
-            val links = info.optJSONObject("imageLinks") ?: continue
-            val url = links.optString("thumbnail").ifBlank { links.optString("smallThumbnail") }
-                .replace("http://", "https://")
-            if (url.startsWith("https://")) return url
+        val queries = listOf(
+            "intitle:${book.title}" + if (book.author.isNotBlank()) " inauthor:${book.author}" else "",
+            book.title,
+            book.title.substringBefore(" - "),
+            book.title.substringBefore(":")
+        ).filter { it.isNotBlank() }.distinct()
+        for (query in queries) {
+            val json = getJson("https://www.googleapis.com/books/v1/volumes?q=" + enc(query) + "&maxResults=20")
+                ?: continue
+            val items = json.optJSONArray("items") ?: continue
+            var bestUrl: String? = null
+            var bestScore = 0.0
+            for (i in 0 until items.length()) {
+                val info = items.optJSONObject(i)?.optJSONObject("volumeInfo") ?: continue
+                val titleScore = matchScore(info.optString("title"), book.title)
+                if (titleScore < 0.72) continue
+                val authors = info.optJSONArray("authors")
+                if (book.author.isNotBlank() && (authors == null ||
+                    (0 until authors.length()).none { matchScore(authors.optString(it), book.author) >= 0.78 })) continue
+                val links = info.optJSONObject("imageLinks") ?: continue
+                val url = links.optString("thumbnail").ifBlank { links.optString("smallThumbnail") }
+                    .replace("http://", "https://")
+                if (url.startsWith("https://") && titleScore > bestScore) {
+                    bestScore = titleScore
+                    bestUrl = url
+                }
+            }
+            if (bestUrl != null) return bestUrl
         }
         return null
     }
 
     private fun searchOpenLibrary(book: Book): String? {
-        val query = "https://openlibrary.org/search.json?title=" + enc(book.title) +
-            if (book.author.isNotBlank()) "&author=" + enc(book.author) + "&limit=10" else "&limit=10"
+        val query = "https://openlibrary.org/search.json?title=" + enc(book.title) + "&limit=30"
         val json = getJson(query) ?: return null
         val docs = json.optJSONArray("docs") ?: return null
+        var bestCover: String? = null
+        var bestScore = 0.0
         for (i in 0 until docs.length()) {
             val doc = docs.optJSONObject(i) ?: continue
-            if (normal(doc.optString("title")) != normal(book.title)) continue
+            val titleScore = matchScore(doc.optString("title"), book.title)
+            if (titleScore < 0.72) continue
             val authors = doc.optJSONArray("author_name")
             if (book.author.isNotBlank() && (authors == null ||
-                (0 until authors.length()).none { normal(authors.optString(it)) == normal(book.author) })) continue
+                (0 until authors.length()).none { matchScore(authors.optString(it), book.author) >= 0.78 })) continue
             val coverId = doc.optInt("cover_i", 0)
-            if (coverId > 0) return "https://covers.openlibrary.org/b/id/$coverId-M.jpg"
+            if (coverId > 0 && titleScore > bestScore) {
+                bestScore = titleScore
+                bestCover = "https://covers.openlibrary.org/b/id/$coverId-M.jpg"
+            }
         }
-        return null
+        return bestCover
     }
 
     private fun getJson(url: String): JSONObject? = try {
