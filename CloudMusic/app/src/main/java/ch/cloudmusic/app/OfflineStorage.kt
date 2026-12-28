@@ -49,7 +49,10 @@ class OfflineStorage(context: Context) {
                     val url = client.refreshStreamUrl(track.id)
                     client.downloadUrlToFile(url, target)
                 }
-                onProgress(index + 1, tracks.distinctBy { it.id }.size)
+                // Compose/UI callbacks must only be invoked from the main thread.
+                withContext(Dispatchers.Main) {
+                    onProgress(index + 1, tracks.distinctBy { it.id }.size)
+                }
             }
             val all = readCollections()
             val ids = JSONArray()
