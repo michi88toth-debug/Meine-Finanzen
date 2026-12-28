@@ -258,8 +258,14 @@ class ArtworkManager(context: Context) {
         .digest(value.trim().lowercase().toByteArray()).take(12).joinToString("") { "%02x".format(it) }
     private fun normal(value: String): String = value.trim().lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
     private fun matchScore(left: String, right: String): Double {
-        val x = normal(left)
-        val y = normal(right)
+        // Ignore a release year appended in brackets to a folder/album title,
+        // e.g. "Greatest Hits (2014)" versus "Greatest Hits".
+        fun withoutBracketedYear(value: String): String = value.replace(
+            Regex("""\\s*[\\(\\[\\{（【]\\s*(?:19|20)\\d{2}\\s*[\\)\\]\\}）】]"""),
+            ""
+        )
+        val x = normal(withoutBracketedYear(left))
+        val y = normal(withoutBracketedYear(right))
         if (x.isBlank() || y.isBlank()) return 0.0
         if (x == y) return 1.0
         if (x.startsWith(y) || y.startsWith(x) || x.contains(y) || y.contains(x)) {
@@ -475,8 +481,14 @@ class AudiobookArtworkManager(context: Context) {
         .digest(value.trim().lowercase().toByteArray()).take(12).joinToString("") { "%02x".format(it) }
     private fun normal(value: String): String = value.trim().lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
     private fun matchScore(left: String, right: String): Double {
-        val x = normal(left)
-        val y = normal(right)
+        // Ignore a release year appended in brackets to a folder/album title,
+        // e.g. "Greatest Hits (2014)" versus "Greatest Hits".
+        fun withoutBracketedYear(value: String): String = value.replace(
+            Regex("""\\s*[\\(\\[\\{（【]\\s*(?:19|20)\\d{2}\\s*[\\)\\]\\}）】]"""),
+            ""
+        )
+        val x = normal(withoutBracketedYear(left))
+        val y = normal(withoutBracketedYear(right))
         if (x.isBlank() || y.isBlank()) return 0.0
         if (x == y) return 1.0
         if (x.startsWith(y) || y.startsWith(x) || x.contains(y) || y.contains(x)) {
