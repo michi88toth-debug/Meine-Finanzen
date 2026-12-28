@@ -510,11 +510,33 @@ fun PlayerScreen() {
     fun audiobookVolumeKey(track: CloudTrack): String = audiobookParts(track).take(2).joinToString("/").ifBlank { audiobookBookKey(track) }
     fun playAudiobookVolume(bookKey: String, volumeKey: String, selectedTrackId: String, positionMs: Long = 0L) {
         val group = audiobookTracks.filter { audiobookBookKey(it) == bookKey && audiobookVolumeKey(it) == volumeKey }.sortedBy { it.name.lowercase() }
-        if (group.isEmpty()) return
+        if (group.isEmpty()) { status = "Die Hörbuchkapitel konnten nicht gefunden werden."; return }
         val start = group.indexOfFirst { it.id == selectedTrackId }.coerceAtLeast(0)
-        audiobookController?.let { p ->
-            val media = group.map { item -> MediaItem.Builder().setMediaId(item.id).setUri(offlineUri(item)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).setArtist(volumeKey).setAlbumTitle(bookKey).build()).build() }
-            stopOtherPlayer(true); p.setMediaItems(media, start, positionMs.coerceAtLeast(0L)); p.prepare(); p.play()
+        val p = audiobookController ?: run { status = "Hörbuchplayer verbindet sich noch."; return }
+        scope.launch {
+            // OneDrive download URLs expire. Refresh the chapter being resumed before playback,
+            // rather than waiting for an HTTP playback error after the user presses Continue.
+            val selected = group[start]
+            val freshSelected = if (offlineStorage.uriFor(selected.id) == null) {
+                try {
+                    selected.copy(streamUrl = oneDrive.refreshStreamUrl(selected.id))
+                } catch (e: Exception) {
+                    status = "OneDrive-Link konnte nicht erneuert werden: ${e.message ?: "Verbindung prüfen"}"
+                    selected
+                }
+            } else selected
+            val readyGroup = group.map { if (it.id == selected.id) freshSelected else it }
+            val media = readyGroup.map { item ->
+                MediaItem.Builder().setMediaId(item.id).setUri(offlineUri(item))
+                    .setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · "))
+                        .setArtist(volumeKey).setAlbumTitle(bookKey).build()).build()
+            }
+            if (audiobookController !== p) return@launch
+            stopOtherPlayer(true)
+            p.setMediaItems(media, start, positionMs.coerceAtLeast(0L))
+            p.prepare()
+            p.play()
+            status = "Hörbuch wird fortgesetzt …"
         }
     }
     fun resumeAudiobook(bookKey: String) {
