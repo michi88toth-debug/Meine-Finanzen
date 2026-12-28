@@ -120,11 +120,6 @@ fun PlayerScreen() {
     val folderRowState = rememberLazyListState()
     val playlistRowState = rememberScrollState()
     val artistRowState = rememberLazyListState()
-    LaunchedEffect(activityResumeVersion, homeTab) {
-        folderRowState.scrollToItem(0)
-        playlistRowState.scrollTo(0)
-        artistRowState.scrollToItem(0)
-    }
     val scope = rememberCoroutineScope()
     val oneDrive = remember { OneDriveClient(ctx) }
     var status by remember { mutableStateOf("Verbinde OneDrive oder öffne einzelne Musikdateien.") }
@@ -201,6 +196,11 @@ fun PlayerScreen() {
     var recentTracks by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getStringSet("recent_tracks", emptySet()).orEmpty().toList()) }
     var recentArtists by remember { mutableStateOf(runCatching { val a = JSONArray(ctx.getSharedPreferences("cm_settings", 0).getString("recent_artists", "[]")); (0 until a.length()).map { a.getString(it) } }.getOrDefault(emptyList())) }
     var homeTab by remember { mutableIntStateOf(0) }
+    LaunchedEffect(activityResumeVersion, homeTab) {
+        folderRowState.scrollToItem(0)
+        playlistRowState.scrollTo(0)
+        artistRowState.scrollToItem(0)
+    }
     var showExpandedPlayer by remember { mutableStateOf(false) }
     var singleTrackDisplay by remember { mutableStateOf(false) }
     var audiobookTracks by remember { mutableStateOf(listOf<CloudTrack>()) }
