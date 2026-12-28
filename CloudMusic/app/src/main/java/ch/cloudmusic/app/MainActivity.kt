@@ -1636,7 +1636,7 @@ fun PlayerScreen() {
                                     }
                                 }
                                 if (childFolders.isNotEmpty()) {
-                                    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    LazyRow(Modifier.fillMaxWidth(), state = folderRowState, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                         itemsIndexed(childFolders, key = { _, folder -> folder }) { _, folder ->
                                             Column(Modifier.width(116.dp).clickable {
                                                 selectedMusicFolder = if (selectedPath.isBlank()) folder else "$selectedPath/$folder"
@@ -1696,7 +1696,7 @@ fun PlayerScreen() {
                                 }
                                 Text("PLAYLISTS", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
                                 val lists = playlists.entries.sortedBy { it.key.lowercase() }
-                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().horizontalScroll(playlistRowState), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     FilledIconButton(onClick = { playlistName = ""; showCreatePlaylist = true }, modifier = Modifier.size(76.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) { Icon(Icons.Default.Add, "Playlist erstellen", modifier = Modifier.size(30.dp)) }
                                     lists.forEach { (name, _) ->
                                         Column(Modifier.width(82.dp).clickable { activePlaylist = name }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
@@ -1716,7 +1716,7 @@ fun PlayerScreen() {
                                 }
                                 if (showLibraryArtists) {
                                     if (musicIndex.artists.isEmpty()) Text("Noch keine Künstler – verbinde OneDrive über das Menü.", color = Color.LightGray)
-                                    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    LazyRow(Modifier.fillMaxWidth(), state = artistRowState, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         itemsIndexed(musicIndex.artists, key = { _, artist -> artist }) { _, artist ->
                                             Column(Modifier.width(88.dp).clickable { selectedArtist = artist }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                                 ArtworkImage(artworkManager.artistFile(artist), Modifier.size(76.dp), CircleShape, artist.take(1).uppercase())
