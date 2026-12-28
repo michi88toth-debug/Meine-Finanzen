@@ -148,7 +148,7 @@ internal class TothifyCarLibrary(private val context: Context, private val audio
         browser: MediaSession.ControllerInfo,
         params: MediaLibraryService.LibraryParams?
     ): ListenableFuture<LibraryResult<MediaItem>> =
-        Futures.immediateFuture(MediaLibraryService.LibraryResult.ofItem(root(), params))
+        Futures.immediateFuture(LibraryResult.ofItem(root(), params))
 
     override fun onGetChildren(
         session: MediaLibraryService.MediaLibrarySession,
@@ -157,21 +157,21 @@ internal class TothifyCarLibrary(private val context: Context, private val audio
         page: Int,
         pageSize: Int,
         params: MediaLibraryService.LibraryParams?
-    ): ListenableFuture<MediaLibraryService.LibraryResult<ImmutableList<MediaItem>>> {
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         val list = children(parentId)
         val start = (page.coerceAtLeast(0) * pageSize.coerceAtLeast(1)).coerceAtMost(list.size)
         val end = (start + pageSize.coerceAtLeast(1)).coerceAtMost(list.size)
-        return Futures.immediateFuture(MediaLibraryService.LibraryResult.ofItemList(ImmutableList.copyOf(list.subList(start, end)), params))
+        return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(list.subList(start, end)), params))
     }
 
     override fun onGetItem(
         session: MediaLibraryService.MediaLibrarySession,
         browser: MediaSession.ControllerInfo,
         mediaId: String
-    ): ListenableFuture<MediaLibraryService.LibraryResult<MediaItem>> {
+    ): ListenableFuture<LibraryResult<MediaItem>> {
         val item = findItem(mediaId)
-        val result = if (item != null) MediaLibraryService.LibraryResult.ofItem(item, null)
-            else MediaLibraryService.LibraryResult.ofError(androidx.media3.session.SessionError.ERROR_BAD_VALUE)
+        val result = if (item != null) LibraryResult.ofItem(item, null)
+            else LibraryResult.ofError(androidx.media3.session.SessionError.ERROR_BAD_VALUE)
         return Futures.immediateFuture(result)
     }
 
