@@ -1008,7 +1008,7 @@ fun PlayerScreen() {
                 }
                 if (selectedArtist != null && !audiobookMode) {
                     val artist = selectedArtist!!
-                    val albums = cloudTracks.filter { artistOf(it).equals(artist, true) }.map { albumOf(it) }.distinct().filter { it.isNotBlank() }.sortedBy { it.lowercase() }
+                    val albums = cloudTracks.filter { artistOf(it).equals(artist, true) }.map { albumOf(it) }.distinct().filter { it.isNotBlank() }.sortedByDescending { artworkManager.releaseDate(artist, it) ?: "" }
                     Column(Modifier.weight(1f).fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text(if (selectedArtistAlbum == null) "Künstler" else "Album", color = Color.LightGray)
