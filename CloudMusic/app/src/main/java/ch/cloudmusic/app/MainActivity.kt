@@ -1152,6 +1152,13 @@ fun PlayerScreen() {
                                 val playlist = activePlaylist!!
                                 val ids = if (playlistEditMode) draftPlaylistIds else playlists[playlist].orEmpty()
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    PlaylistArtwork(
+                                        trackIds = playlists[playlist].orEmpty(),
+                                        tracks = cloudTracks,
+                                        artworkManager = artworkManager,
+                                        modifier = Modifier.size(42.dp)
+                                    )
+                                    Spacer(Modifier.width(10.dp))
                                     Text(playlist, color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                                     val playlistOfflineKey = "music_playlist:" + playlist
                                     val playlistTracks = playlists[playlist].orEmpty().mapNotNull { id -> cloudTracks.firstOrNull { it.id == id } }
@@ -1214,7 +1221,12 @@ fun PlayerScreen() {
                                     FilledIconButton(onClick = { playlistName = ""; showCreatePlaylist = true }, modifier = Modifier.size(76.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) { Icon(Icons.Default.Add, "Playlist erstellen", modifier = Modifier.size(30.dp)) }
                                     lists.forEach { (name, _) ->
                                         Column(Modifier.width(82.dp).clickable { activePlaylist = name }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                            Surface(Modifier.size(76.dp), color = Color(0xFF1B3028), shape = CircleShape) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Default.QueueMusic, null, tint = Color(0xFF1ED760), modifier = Modifier.size(30.dp)) } }
+                                            PlaylistArtwork(
+                                                trackIds = playlists[name].orEmpty(),
+                                                tracks = cloudTracks,
+                                                artworkManager = artworkManager,
+                                                modifier = Modifier.size(76.dp)
+                                            )
                                             Spacer(Modifier.height(5.dp))
                                             Text(name, color = Color.White, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall)
                                             IconButton(onClick = { playlistToDelete = name }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Delete, "Playlist löschen", tint = Color(0xFFFF6B6B), modifier = Modifier.size(18.dp)) }
