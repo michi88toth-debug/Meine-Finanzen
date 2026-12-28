@@ -492,10 +492,15 @@ fun PlayerScreen() {
         }
     }
 
-    fun openOneDriveFolderPicker() {
-        folderTargetAudiobook = audiobookMode
+    fun openOneDriveFolderPicker(targetAudiobook: Boolean) {
+        // The target is selected explicitly, independently of the currently visible player.
+        folderTargetAudiobook = targetAudiobook
         scope.launch {
-            if (busy || audiobookBusy) return@launch
+            if (busy || audiobookBusy) {
+                status = if (busy) "Die Musikbibliothek wird noch geladen. Bitte kurz warten."
+                    else "Die Hörbuchbibliothek wird noch geladen. Bitte kurz warten."
+                return@launch
+            }
             try {
                 if (!ctx.getSharedPreferences("cm_onedrive", 0).contains("refresh_token")) {
                     status = "Microsoft-Anmeldung wird geöffnet …"
@@ -505,7 +510,7 @@ fun PlayerScreen() {
                 folderStack = listOf(null to "OneDrive")
                 folders = oneDrive.listFolders()
                 folderDialog = true
-                status = "Bitte den Ordner für " + (if (audiobookMode) "Hörbücher" else "Musik") + " auswählen."
+                status = "Bitte den Ordner für " + (if (targetAudiobook) "Hörbücher" else "Musik") + " auswählen."
             } catch (e: Exception) {
                 status = "OneDrive-Verbindung fehlgeschlagen: " + (e.message ?: e.javaClass.simpleName)
                 scanNotice = status
@@ -925,11 +930,11 @@ fun PlayerScreen() {
                             if (folderStack.size > 1) {
                                 Text("← Übergeordneter Ordner", modifier = Modifier.fillMaxWidth().clickable {
                                     scope.launch {
-                                        if (folderTargetAudiobook) audiobookBusy = true else if (folderTargetAudiobook) audiobookBusy = true else busy = true
+                                        if (folderTargetAudiobook) audiobookBusy = true else busy = true
                                         folderStack = folderStack.dropLast(1)
                                         val parent = folderStack.last()
                                         folders = oneDrive.listFolders(parent.first)
-                                        if (folderTargetAudiobook) audiobookBusy = false else if (folderTargetAudiobook) audiobookBusy = false else busy = false
+                                        if (folderTargetAudiobook) audiobookBusy = false else busy = false
                                     }
                                 }.padding(12.dp))
                             }
@@ -1016,7 +1021,8 @@ fun PlayerScreen() {
                     Box {
                         IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Default.Menu, contentDescription = "Menü", tint = Color.White) }
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                            DropdownMenuItem(text = { Text(if (audiobookMode) "Hörbuchordner festlegen" else "Musikordner festlegen") }, onClick = { menuExpanded = false; openOneDriveFolderPicker() })
+                            DropdownMenuItem(text = { Text("Musikordner festlegen") }, onClick = { menuExpanded = false; openOneDriveFolderPicker(false) })
+                            DropdownMenuItem(text = { Text("Hörbuchordner festlegen") }, onClick = { menuExpanded = false; openOneDriveFolderPicker(true) })
                             DropdownMenuItem(text = { Text("Datenbank aktualisieren") }, onClick = { menuExpanded = false; rescanSavedLibrary(audiobookMode) })
                             if (audiobookMode) {
                                 DropdownMenuItem(
