@@ -153,6 +153,28 @@ class OneDriveClient(private val context: Context) {
             ?: throw IllegalStateException("OneDrive hat keine neue Wiedergabeadresse geliefert.")
     }
 
+
+    suspend fun downloadUrlToFile(downloadUrl: String, target: java.io.File) = withContext(Dispatchers.IO) {
+        target.parentFile?.mkdirs()
+        val temp = java.io.File(target.parentFile, target.name + ".part")
+        val request = Request.Builder().url(downloadUrl).get().build()
+        try {
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IllegalStateException("Download fehlgeschlagen (HTTP ${response.code}).")
+                val body = response.body ?: throw IllegalStateException("OneDrive lieferte keine Audiodaten.")
+                body.byteStream().use { input ->
+                    temp.outputStream().buffered().use { output -> input.copyTo(output) }
+                }
+            }
+            if (!temp.isFile || temp.length() == 0L) throw IllegalStateException("Die heruntergeladene Audiodatei ist leer.")
+            if (target.exists()) target.delete()
+            if (!temp.renameTo(target)) throw IllegalStateException("Offline-Datei konnte nicht gespeichert werden.")
+        } catch (e: Exception) {
+            temp.delete()
+            throw e
+        }
+    }
+
     private suspend fun validAccessToken(): String {
         var access = prefs.getString("access_token", null) ?: throw IllegalStateException("Bitte zuerst OneDrive verbinden.")
         if (System.currentTimeMillis() > prefs.getLong("expires_at", 0L) - 60_000) {
