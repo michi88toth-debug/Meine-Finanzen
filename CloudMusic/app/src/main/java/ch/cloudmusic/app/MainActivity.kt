@@ -1188,9 +1188,10 @@ fun PlayerScreen() {
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     resumable.forEach { saved ->
                                         Column(Modifier.width(100.dp).combinedClickable(onClick = { resumeAudiobook(saved.bookKey) }, onLongClick = { recentBookToRemove = saved.bookKey }), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                            Surface(Modifier.size(88.dp), shape = CircleShape, color = Color(0xFF294B36)) {
-                                                Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760), modifier = Modifier.size(38.dp)) }
-                                            }
+                                            ArtworkImage(
+                                                audiobookArtworkManager.bookFile(saved.bookKey.substringAfterLast("/"), ""),
+                                                Modifier.size(88.dp), RoundedCornerShape(12.dp), "♫"
+                                            )
                                             Spacer(Modifier.height(6.dp))
                                             Text(saved.bookKey.substringAfterLast("/"), color = Color.White, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall)
                                         }
@@ -1412,7 +1413,7 @@ fun PlayerScreen() {
                                 LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     itemsIndexed(musicIndex.artists, key = { _, artist -> artist }) { _, artist ->
                                         Column(Modifier.width(88.dp).clickable { selectedArtist = artist }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                            Surface(Modifier.size(76.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760), style = MaterialTheme.typography.headlineMedium) } }
+                                            ArtworkImage(artworkManager.artistFile(artist), Modifier.size(76.dp), CircleShape, artist.take(1).uppercase())
                                             Spacer(Modifier.height(6.dp)); Text(artist, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                         }
                                     }
