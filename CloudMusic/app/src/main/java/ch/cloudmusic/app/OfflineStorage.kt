@@ -67,7 +67,7 @@ class OfflineStorage(context: Context) {
         while (keys.hasNext()) {
             val collection = all.getJSONObject(keys.next())
             val ids = collection.optJSONArray("ids") ?: continue
-            for (i in 0 until ids.length()) stillUsed.add(ids.getString(i))
+            for (i in 0 until ids.length()) stillUsed.add(fileFor(ids.getString(i)).nameWithoutExtension)
         }
         prefs.edit().putString("collections", all.toString()).apply()
         root.listFiles()?.forEach { file ->
