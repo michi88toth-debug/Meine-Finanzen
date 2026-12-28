@@ -1006,9 +1006,9 @@ fun PlayerScreen() {
                         }
                     }
                     NavigationBar(containerColor = Color(0xFF171F1A), contentColor = Color.White) {
-                        NavigationBarItem(selected = homeTab == 0 && selectedArtist == null, onClick = { activePlaylist = null; playlistEditMode = false; selectedArtist = null; selectedArtistAlbum = null; selectedAudiobookAlbum = null; selectedAudiobookVolume = null; searchQuery = ""; homeTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Start") })
-                        NavigationBarItem(selected = homeTab == 1 && selectedArtist == null, onClick = { activePlaylist = null; playlistEditMode = false; selectedArtist = null; selectedArtistAlbum = null; homeTab = 1 }, icon = { Icon(Icons.Default.Search, null) }, label = { Text("Suchen") })
-                        NavigationBarItem(selected = homeTab == 2 && selectedArtist == null, onClick = { activePlaylist = null; playlistEditMode = false; selectedArtist = null; selectedArtistAlbum = null; selectedAudiobookAlbum = null; selectedAudiobookVolume = null; searchQuery = ""; homeTab = 2 }, icon = { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Bibliothek") })
+                        NavigationBarItem(selected = homeTab == 0 && selectedArtist == null, onClick = { activePlaylist = null; playlistEditMode = false; selectedArtist = null; selectedArtistAlbum = null; selectedMusicFolder = null; selectedAudiobookAlbum = null; selectedAudiobookVolume = null; searchQuery = ""; homeTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Start") })
+                        NavigationBarItem(selected = homeTab == 1 && selectedArtist == null, onClick = { activePlaylist = null; playlistEditMode = false; selectedArtist = null; selectedArtistAlbum = null; selectedMusicFolder = null; homeTab = 1 }, icon = { Icon(Icons.Default.Search, null) }, label = { Text("Suchen") })
+                        NavigationBarItem(selected = homeTab == 2 && selectedArtist == null, onClick = { activePlaylist = null; playlistEditMode = false; selectedArtist = null; selectedArtistAlbum = null; selectedMusicFolder = null; selectedAudiobookAlbum = null; selectedAudiobookVolume = null; searchQuery = ""; homeTab = 2 }, icon = { Icon(Icons.Default.LibraryMusic, null) }, label = { Text("Bibliothek") })
                     }
                 }
             }
@@ -1065,10 +1065,10 @@ fun PlayerScreen() {
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(bottom = 14.dp).height(48.dp).background(Color(0xFF202923), RoundedCornerShape(16.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(Modifier.weight(1f).fillMaxHeight().clickable { activePlaylist = null; playlistEditMode = false; audiobookMode = false; selectedArtist = null; selectedArtistAlbum = null; homeTab = 0 }, shape = RoundedCornerShape(12.dp), color = if (!audiobookMode) Color(0xFF1ED760) else Color.Transparent) {
+                    Surface(Modifier.weight(1f).fillMaxHeight().clickable { activePlaylist = null; playlistEditMode = false; audiobookMode = false; selectedArtist = null; selectedArtistAlbum = null; selectedMusicFolder = null; homeTab = 0 }, shape = RoundedCornerShape(12.dp), color = if (!audiobookMode) Color(0xFF1ED760) else Color.Transparent) {
                         Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text("♫  Musikplayer", color = if (!audiobookMode) Color(0xFF07140B) else Color.White) }
                     }
-                    Surface(Modifier.weight(1f).fillMaxHeight().clickable { activePlaylist = null; playlistEditMode = false; audiobookMode = true; selectedArtist = null; selectedArtistAlbum = null; homeTab = 0 }, shape = RoundedCornerShape(12.dp), color = if (audiobookMode) Color(0xFF1ED760) else Color.Transparent) {
+                    Surface(Modifier.weight(1f).fillMaxHeight().clickable { activePlaylist = null; playlistEditMode = false; audiobookMode = true; selectedArtist = null; selectedArtistAlbum = null; selectedMusicFolder = null; homeTab = 0 }, shape = RoundedCornerShape(12.dp), color = if (audiobookMode) Color(0xFF1ED760) else Color.Transparent) {
                         Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text("▣  Hörbuchplayer", color = if (audiobookMode) Color(0xFF07140B) else Color.White) }
                     }
                 }
@@ -1252,7 +1252,7 @@ fun PlayerScreen() {
                         Column(Modifier.weight(1f).fillMaxWidth()) {
                             OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(18.dp), placeholder = { Text(if (audiobookMode) "Hörbuch suchen" else "Suchen …") }, leadingIcon = { Icon(Icons.Default.Search, null) })
                             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                (if (audiobookMode) listOf("Buchtitel", "Autor") else listOf("Künstler", "Album", "Titel")).forEach { type ->
+                                (if (audiobookMode) listOf("Buchtitel", "Autor") else listOf("Künstler", "Album", "Titel", "Ordner")).forEach { type ->
                                     val selected = if (audiobookMode) audiobookSearchType == type else searchType == type
                                     Surface(Modifier.weight(1f).height(38.dp).clickable {
                                         if (audiobookMode) audiobookSearchType = type else searchType = type
@@ -1291,6 +1291,20 @@ fun PlayerScreen() {
                                                 Row(Modifier.fillMaxWidth().clickable { selectedArtist = artist; selectedArtistAlbum = null }.padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                                     Surface(Modifier.size(44.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760)) } }
                                                     Spacer(Modifier.width(12.dp)); Text(artist, color = Color.White)
+                                                }
+                                            }
+                                        }
+                                        "Ordner" -> {
+                                            val results = cloudTracks.flatMap { track -> musicFolders(track).indices.map { index -> musicFolders(track).take(index + 1).joinToString("/") } }
+                                                .distinct().filter { it.substringAfterLast("/").contains(searchQuery, true) }.sortedBy { it.lowercase() }
+                                            itemsIndexed(results) { _, folderPath ->
+                                                Row(Modifier.fillMaxWidth().clickable { selectedMusicFolder = folderPath; homeTab = 2 }.padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                    Icon(Icons.Default.Folder, null, tint = Color(0xFF1ED760), modifier = Modifier.size(38.dp))
+                                                    Spacer(Modifier.width(12.dp))
+                                                    Column {
+                                                        Text(folderPath.substringAfterLast("/"), color = Color.White)
+                                                        Text(folderPath, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                                    }
                                                 }
                                             }
                                         }
@@ -1457,9 +1471,15 @@ fun PlayerScreen() {
                                             Column(Modifier.width(88.dp).clickable {
                                                 selectedMusicFolder = if (selectedPath.isBlank()) folder else "$selectedPath/$folder"
                                             }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                                Surface(Modifier.size(76.dp), color = Color(0xFF1B2922), shape = RoundedCornerShape(18.dp)) {
-                                                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                                        Icon(Icons.Default.Folder, contentDescription = "Ordner $folder", tint = Color(0xFF1ED760), modifier = Modifier.size(42.dp))
+                                                val matchingArtist = musicIndex.artists.firstOrNull { it.equals(folder, true) }
+                                                val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
+                                                if (artistImage != null && artistImage.exists() && artistImage.length() > 0L) {
+                                                    ArtworkImage(artistImage, Modifier.size(76.dp), CircleShape, folder.take(1).uppercase())
+                                                } else {
+                                                    Surface(Modifier.size(76.dp), color = Color(0xFF1B2922), shape = CircleShape) {
+                                                        Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                                            Icon(Icons.Default.Folder, contentDescription = "Ordner $folder", tint = Color(0xFF1ED760), modifier = Modifier.size(42.dp))
+                                                        }
                                                     }
                                                 }
                                                 Spacer(Modifier.height(6.dp))
@@ -1482,11 +1502,21 @@ fun PlayerScreen() {
                                             }
                                         }
                                         tracksInFolder.forEach { track ->
-                                            Row(Modifier.fillMaxWidth().clickable { playCloud(cloudTracks.indexOfFirst { it.id == track.id }) }.padding(horizontal = 8.dp, vertical = 10.dp),
+                                            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
                                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                                Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
-                                                Spacer(Modifier.width(12.dp))
-                                                Text(track.name.substringAfterLast(" · "), color = Color.White)
+                                                Row(Modifier.weight(1f).clickable { playCloud(cloudTracks.indexOfFirst { it.id == track.id }) }.padding(vertical = 10.dp),
+                                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                    Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
+                                                    Spacer(Modifier.width(12.dp))
+                                                    Text(track.name.substringAfterLast(" · "), color = Color.White, maxLines = 2)
+                                                }
+                                                Box {
+                                                    var expanded by remember(track.id) { mutableStateOf(false) }
+                                                    IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, "Weitere Optionen", tint = Color.White) }
+                                                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                                        DropdownMenuItem(text = { Text("Zu Playlist hinzufügen") }, onClick = { expanded = false; selectedTrackForPlaylist = track })
+                                                    }
+                                                }
                                             }
                                         }
                                     } else Text("In diesem Ordner wurden keine Titel gefunden.", color = Color.LightGray)
