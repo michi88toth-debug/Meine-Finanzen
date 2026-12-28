@@ -23,6 +23,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.MusicNote
@@ -83,6 +84,14 @@ import org.json.JSONArray
 data class AudiobookResume(val bookKey: String, val trackId: String, val volumeKey: String, val positionMs: Long, val updatedAt: Long)
 
 class MainActivity : ComponentActivity() {
+    var resumeVersion by mutableIntStateOf(0)
+        private set
+
+    override fun onResume() {
+        super.onResume()
+        resumeVersion++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.navigationBarColor = android.graphics.Color.rgb(16, 20, 17)
@@ -107,6 +116,15 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun PlayerScreen() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val activityResumeVersion = (ctx as? MainActivity)?.resumeVersion ?: 0
+    val folderRowState = rememberLazyListState()
+    val playlistRowState = rememberScrollState()
+    val artistRowState = rememberLazyListState()
+    LaunchedEffect(activityResumeVersion, homeTab) {
+        folderRowState.scrollToItem(0)
+        playlistRowState.scrollTo(0)
+        artistRowState.scrollToItem(0)
+    }
     val scope = rememberCoroutineScope()
     val oneDrive = remember { OneDriveClient(ctx) }
     var status by remember { mutableStateOf("Verbinde OneDrive oder öffne einzelne Musikdateien.") }
