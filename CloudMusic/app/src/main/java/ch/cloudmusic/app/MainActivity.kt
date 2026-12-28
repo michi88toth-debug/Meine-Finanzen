@@ -1566,11 +1566,11 @@ fun PlayerScreen() {
                                                 val matchingArtist = musicIndex.artists.firstOrNull { it.equals(folder, true) }
                                                 val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
                                                 if (artistImage != null && artistImage.exists() && artistImage.length() > 0L) {
-                                                    ArtworkImage(artistImage, Modifier.size(96.dp), CircleShape, folder.take(1).uppercase())
+                                                    ArtworkImage(artistImage, Modifier.size(76.dp), CircleShape, folder.take(1).uppercase())
                                                 } else {
-                                                    Surface(Modifier.size(96.dp), color = Color(0xFF1B2922), shape = CircleShape) {
+                                                    Surface(Modifier.size(76.dp), color = Color(0xFF1B2922), shape = CircleShape) {
                                                         Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                                            Icon(Icons.Default.Folder, contentDescription = "Ordner $folder", tint = Color(0xFF1ED760), modifier = Modifier.size(48.dp))
+                                                            Icon(Icons.Default.Folder, contentDescription = "Ordner $folder", tint = Color(0xFF1ED760), modifier = Modifier.size(42.dp))
                                                         }
                                                     }
                                                 }
