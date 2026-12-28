@@ -152,7 +152,7 @@ class ArtworkManager(context: Context) {
         // names such as "Die drei Fragezeichen", which catalogues often index as
         // "Die drei ???", without accepting arbitrary similar artists.
         val aliases = when (normal(name)) {
-            "diedreifragezeichen", "diedreifragezeichen" -> listOf("Die drei ???", "The Three Investigators")
+            "diedreifragezeichen" -> listOf("Die drei ???", "The Three Investigators")
             else -> emptyList()
         }
         val candidates = (listOf(name) + aliases).distinctBy { normal(it) }
