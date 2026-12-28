@@ -232,8 +232,9 @@ fun ArtworkImage(file: File, modifier: Modifier, shape: Shape, fallback: String)
             } else null
         }
     }
+    val currentBitmap = bitmap
     Surface(modifier = modifier, shape = shape, color = Color(0xFF294B36)) {
-        if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, contentScale = ContentScale.Crop)
+        if (currentBitmap != null) Image(bitmap = currentBitmap, contentDescription = null, contentScale = ContentScale.Crop)
         else Box(contentAlignment = Alignment.Center) {
             Text(fallback, color = Color(0xFF1ED760), style = MaterialTheme.typography.headlineMedium)
         }
