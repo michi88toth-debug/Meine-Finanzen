@@ -187,11 +187,23 @@ class LibraryScanService : Service() {
                         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, makeNotification(count.toString() + " Titel gefunden …"))
                     }
                 }
-                val array = JSONArray()
-                tracks.forEach { track ->
-                    array.put(JSONObject().put("id", track.id).put("name", track.name).put("url", track.streamUrl))
+                // Write the JSON array incrementally. JSONArray.toString() creates a second,
+                // potentially enormous copy of the complete library in memory and can crash
+                // Android with OutOfMemoryError on large OneDrive folders.
+                openFileOutput(outputName, MODE_PRIVATE).bufferedWriter(Charsets.UTF_8).use { writer ->
+                    writer.write("[")
+                    tracks.forEachIndexed { index, track ->
+                        if (index > 0) writer.write(",")
+                        writer.write("{\"id\":")
+                        writer.write(JSONObject.quote(track.id))
+                        writer.write(",\"name\":")
+                        writer.write(JSONObject.quote(track.name))
+                        writer.write(",\"url\":")
+                        writer.write(JSONObject.quote(track.streamUrl))
+                        writer.write("}")
+                    }
+                    writer.write("]")
                 }
-                openFileOutput(outputName, MODE_PRIVATE).use { it.write(array.toString().toByteArray(Charsets.UTF_8)) }
                 prefs.edit().putBoolean("running", false).putBoolean("finished", true)
                     .putInt("count", tracks.size).putString("status", tracks.size.toString() + " Titel geladen.").apply()
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, makeNotification(tracks.size.toString() + " Titel geladen"))
