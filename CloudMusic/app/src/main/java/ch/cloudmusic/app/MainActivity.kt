@@ -1137,13 +1137,24 @@ fun PlayerScreen() {
                                     }
                                 } else Icon(if (offlineStorage.isSaved(folderOfflineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline, contentDescription = if (offlineStorage.isSaved(folderOfflineKey)) "Ordner offline entfernen" else "Ordner herunterladen", tint = Color(0xFF1ED760))
                             }
-                            TextButton(onClick = { selectedMusicFolder = selectedPath.substringBeforeLast("/", "").ifBlank { null } }) {
-                                Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF1ED760))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Zurück", color = Color(0xFF1ED760))
-                            }
                         }
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 112.dp)) {
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                Spacer(Modifier.height(10.dp))
+                                Surface(Modifier.size(176.dp), shape = RoundedCornerShape(18.dp), color = Color(0xFF1B2922)) {
+                                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                        Icon(Icons.Default.Folder, contentDescription = "Ordner", tint = Color(0xFF1ED760), modifier = Modifier.size(88.dp))
+                                    }
+                                }
+                                Spacer(Modifier.height(14.dp))
+                                Text(selectedPath.substringAfterLast("/"), color = Color.White, style = MaterialTheme.typography.headlineSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                Spacer(Modifier.height(4.dp))
+                                Text("${descendantTracks.size} Titel", color = Color.LightGray, style = MaterialTheme.typography.titleMedium)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Spacer(Modifier.weight(1f))
+                                    // Offline control remains in the page header above.
+                                }
+                            }
                             if (childFolders.isNotEmpty()) {
                                 childFolders.forEach { folder ->
                                     val childPath = "$selectedPath/$folder"
@@ -1209,21 +1220,13 @@ fun PlayerScreen() {
                                 val firstTrack = tracksInFolder.first()
                                 val artist = artistOf(firstTrack)
                                 val album = albumOf(firstTrack)
-                                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    ArtworkImage(artworkManager.albumFile(artist, album), Modifier.size(76.dp), RoundedCornerShape(12.dp), "♫")
-                                    Spacer(Modifier.width(12.dp))
-                                    Column {
-                                        Text(album, color = Color.White, style = MaterialTheme.typography.titleMedium)
-                                        Text(artist, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                }
                                 tracksInFolder.forEach { track ->
                                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                         Row(Modifier.weight(1f).clickable { playCloud(cloudTracks.indexOfFirst { it.id == track.id }) }.padding(vertical = 10.dp),
                                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                             Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
                                             Spacer(Modifier.width(12.dp))
-                                            Text(track.name.substringAfterLast(" · "), color = Color.White, maxLines = 3, style = MaterialTheme.typography.bodyLarge, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                            Text(track.name.substringAfterLast(" · "), color = Color.White, maxLines = 2)
                                         }
                                         Box {
                                             var expanded by remember(track.id) { mutableStateOf(false) }
@@ -1626,10 +1629,6 @@ fun PlayerScreen() {
                                     Text(if (selectedPath.isBlank()) "ORDNER" else selectedPath.substringAfterLast("/").uppercase(),
                                         color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                                     if (selectedPath.isNotBlank()) {
-                                        TextButton(onClick = { selectedMusicFolder = selectedPath.substringBeforeLast("/", "").ifBlank { null } }) {
-                                            Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF1ED760))
-                                            Spacer(Modifier.width(4.dp)); Text("Zurück", color = Color(0xFF1ED760))
-                                        }
                                     }
                                 }
                                 if (childFolders.isNotEmpty()) {
