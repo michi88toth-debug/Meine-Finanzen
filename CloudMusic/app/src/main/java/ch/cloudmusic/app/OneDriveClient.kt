@@ -208,9 +208,9 @@ class OneDriveClient(private val context: Context) {
         }
     }
 
-    private suspend fun validAccessToken(): String {
+    private suspend fun validAccessToken(forceRefresh: Boolean = false): String {
         var access = prefs.getString("access_token", null) ?: throw IllegalStateException("Bitte zuerst OneDrive verbinden.")
-        if (System.currentTimeMillis() > prefs.getLong("expires_at", 0L) - 60_000) {
+        if (forceRefresh || System.currentTimeMillis() > prefs.getLong("expires_at", 0L) - 60_000) {
             val refresh = prefs.getString("refresh_token", null) ?: throw IllegalStateException("Bitte OneDrive erneut verbinden.")
             val token = postForm(TOKEN_URL, mapOf(
                 "client_id" to CLIENT_ID, "client_secret" to CLIENT_SECRET,
@@ -230,19 +230,31 @@ class OneDriveClient(private val context: Context) {
         editor.apply()
     }
 
-    private fun graphGet(url: String, access: String): JSONObject {
-        val request = Request.Builder()
-            .url(url)
-            .header("Authorization", "Bearer $access")
-            .header("Accept", "application/json")
-            .build()
-        httpClient.newCall(request).execute().use { response ->
-            val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                throw IllegalStateException("OneDrive-Fehler ${response.code}: ${runCatching { JSONObject(text).optString("error_description", text) }.getOrDefault(text).take(250)}")
+    private suspend fun graphGet(url: String, access: String): JSONObject {
+        fun execute(token: String): Pair<Int, String> {
+            val request = Request.Builder()
+                .url(url)
+                .header("Authorization", "Bearer $token")
+                .header("Accept", "application/json")
+                .build()
+            httpClient.newCall(request).execute().use { response ->
+                return response.code to response.body?.string().orEmpty()
             }
-            return JSONObject(text)
         }
+
+        var (status, text) = execute(access)
+        // A cached token can be rejected by Microsoft before its locally stored
+        // expiry time. Refresh once on 401, then retry the exact Graph request.
+        if (status == 401) {
+            val refreshed = validAccessToken(forceRefresh = true)
+            val retry = execute(refreshed)
+            status = retry.first
+            text = retry.second
+        }
+        if (status !in 200..299) {
+            throw IllegalStateException("OneDrive-Fehler $status: ${runCatching { JSONObject(text).optString("error_description", text) }.getOrDefault(text).take(250)}")
+        }
+        return JSONObject(text)
     }
 
     private fun postForm(url: String, fields: Map<String, String>): JSONObject {
