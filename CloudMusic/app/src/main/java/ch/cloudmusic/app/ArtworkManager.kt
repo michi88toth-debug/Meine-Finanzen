@@ -187,18 +187,29 @@ class ArtworkManager(context: Context) {
     }
 
     private fun searchAlbumMetadata(artist: String, album: String): Pair<String?, String?> {
-        val query = "artist:\"$artist\" album:\"$album\""
-        val json = getJson("https://api.deezer.com/search/album?q=" + enc(query)) ?: return null to null
-        val data = json.optJSONArray("data") ?: return null to null
-        for (i in 0 until data.length()) {
-            val item = data.optJSONObject(i) ?: continue
-            val titleMatches = normal(item.optString("title")) == normal(album)
-            val artistMatches = normal(item.optJSONObject("artist")?.optString("name").orEmpty()) == normal(artist)
-            if (titleMatches && artistMatches) {
-                val image = item.optString("cover_medium").takeIf { it.startsWith("https://") }
-                    ?: item.optString("cover_small").takeIf { it.startsWith("https://") }
-                val date = item.optString("release_date").takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
-                return image to date
+        // Deezer's fielded search can miss valid releases for punctuation, accents,
+        // or differences in how the catalogue indexes artist/album names. Try
+        // broader searches, but still require an exact normalized title AND artist
+        // before accepting a cover so that unrelated albums are never assigned.
+        val queries = listOf(
+            "artist:\"$artist\" album:\"$album\"",
+            "album:\"$album\"",
+            album,
+            "$artist $album"
+        ).distinct()
+        for (query in queries) {
+            val json = getJson("https://api.deezer.com/search/album?q=" + enc(query)) ?: continue
+            val data = json.optJSONArray("data") ?: continue
+            for (i in 0 until data.length()) {
+                val item = data.optJSONObject(i) ?: continue
+                val titleMatches = normal(item.optString("title")) == normal(album)
+                val artistMatches = normal(item.optJSONObject("artist")?.optString("name").orEmpty()) == normal(artist)
+                if (titleMatches && artistMatches) {
+                    val image = item.optString("cover_medium").takeIf { it.startsWith("https://") }
+                        ?: item.optString("cover_small").takeIf { it.startsWith("https://") }
+                    val date = item.optString("release_date").takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
+                    if (image != null || date != null) return image to date
+                }
             }
         }
         return null to null
