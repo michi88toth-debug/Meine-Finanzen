@@ -501,12 +501,14 @@ fun PlayerScreen() {
             onDispose { }
         } else {
             fun syncMetadata() {
+                val metadata = active.mediaMetadata
                 if (audiobookMode) {
-                    val metadata = active.mediaMetadata
                     audiobookMiniTitle = metadata.albumTitle?.toString()?.takeIf { it.isNotBlank() }
                         ?: metadata.title?.toString()?.takeIf { it.isNotBlank() }
                         ?: "Noch kein Hörbuch"
                     audiobookNowBookKey = metadata.albumTitle?.toString()?.takeIf { it.isNotBlank() }
+                } else {
+                    metadata.title?.toString()?.takeIf { it.isNotBlank() }?.let { current = it }
                 }
             }
             val listener = object : Player.Listener {
@@ -516,6 +518,7 @@ fun PlayerScreen() {
                 }
                 override fun onRepeatModeChanged(repeatModeNow: Int) { repeatMode = repeatModeNow }
                 override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { syncMetadata() }
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { syncMetadata() }
                 override fun onPlaybackStateChanged(playbackState: Int) { syncMetadata() }
             }
             active.addListener(listener)
@@ -755,6 +758,27 @@ fun PlayerScreen() {
         recordRecentArtist(artist)
         recentTracks = (listOf(selectedTrack.id) + recentTracks.filter { it != selectedTrack.id }).take(12)
         ctx.getSharedPreferences("cm_settings", 0).edit().putStringSet("recent_tracks", recentTracks.toSet()).apply()
+    }
+
+    fun playMusicFolderTrack(folderPath: String, selectedTrack: CloudTrack) {
+        singleTrackDisplay = false
+        val player = controller ?: run { status = "Player startet noch."; return }
+        val folderTracks = cloudTracks.filter { musicFolders(it).joinToString("/") == folderPath }
+            .sortedBy { it.name.lowercase() }
+        if (folderTracks.isEmpty()) { status = "In diesem Ordner wurden keine Titel gefunden."; return }
+        val start = folderTracks.indexOfFirst { it.id == selectedTrack.id }.coerceAtLeast(0)
+        val media = folderTracks.map { track ->
+            MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track))
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · "))
+                    .setArtist(artistOf(track)).setAlbumTitle(albumOf(track)).build())
+                .build()
+        }
+        stopOtherPlayer(false)
+        player.setMediaItems(media, start, 0L)
+        player.prepare()
+        player.play()
+        current = selectedTrack.name.substringAfterLast(" · ")
+        recordRecentArtist(artistOf(selectedTrack))
     }
 
     if (selectedArtist != null) { /* artist dialog follows below */ }
@@ -1232,7 +1256,7 @@ fun PlayerScreen() {
                                 val album = albumOf(firstTrack)
                                 tracksInFolder.forEach { track ->
                                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        Row(Modifier.weight(1f).clickable { playCloud(cloudTracks.indexOfFirst { it.id == track.id }) }.padding(vertical = 10.dp),
+                                        Row(Modifier.weight(1f).clickable { playMusicFolderTrack(selectedPath, track) }.padding(vertical = 10.dp),
                                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                             Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
                                             Spacer(Modifier.width(12.dp))
@@ -1810,16 +1834,12 @@ fun PlayerScreen() {
                             Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = Color(0xFF1ED760), modifier = Modifier.size(110.dp)) }
                         }
                         Spacer(Modifier.height(18.dp))
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Text(if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch" else current, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 2, modifier = Modifier.weight(1f))
-                            val playingTrackUri = controller?.currentMediaItem?.localConfiguration?.uri?.toString()
-                            val playingTrack = if (!audiobookMode) cloudTracks.firstOrNull { it.streamUrl == playingTrackUri } else null
-                            if (playingTrack != null) {
-                                IconButton(onClick = { selectedTrackForPlaylist = playingTrack }) {
-                                    Icon(Icons.Default.QueueMusic, contentDescription = "Titel zu Playlist hinzufügen", tint = Color(0xFF1ED760), modifier = Modifier.size(27.dp))
-                                }
-                            }
-                        }
+                        Text(
+                            if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch"
+                            else controller?.mediaMetadata?.title?.toString()?.takeIf { it.isNotBlank() } ?: current,
+                            color = Color.White, style = MaterialTheme.typography.headlineSmall,
+                            maxLines = 2, modifier = Modifier.fillMaxWidth()
+                        )
                         val queuePlayer = if (audiobookMode) audiobookController else controller
                         val queueCount = queuePlayer?.currentTimeline?.windowCount ?: 0
                         val queueIndices = if (!audiobookMode && singleTrackDisplay) listOf(queuePlayer?.currentMediaItemIndex ?: 0) else (0 until queueCount).toList()
@@ -1923,7 +1943,10 @@ fun PlayerScreen() {
                             Spacer(Modifier.weight(1f))
                         }
                         if (queueIndices.isNotEmpty()) {
-                            LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(top = 10.dp)) {
+                            LazyColumn(
+                                Modifier.fillMaxWidth().weight(1f).padding(top = 10.dp).navigationBarsPadding(),
+                                contentPadding = PaddingValues(bottom = 18.dp)
+                            ) {
                                 itemsIndexed(queueIndices) { _, mediaIndex ->
                                     val window = queuePlayer!!.currentTimeline.getWindow(mediaIndex, androidx.media3.common.Timeline.Window())
                                     val metadata = window.mediaItem.mediaMetadata
@@ -1932,16 +1955,26 @@ fun PlayerScreen() {
                                     val selected = mediaIndex == queuePlayer.currentMediaItemIndex
                                     Row(
                                         Modifier.fillMaxWidth()
-                                            .clickable { queuePlayer.seekTo(mediaIndex, 0L) }
                                             .background(if (selected) Color(0xFF203C2B) else Color(0xFF171F1A), RoundedCornerShape(12.dp))
-                                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                                            .padding(start = 14.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
                                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                                     ) {
-                                        Icon(if (selected) Icons.Default.PlayArrow else if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = if (selected) Color(0xFF1ED760) else Color.LightGray, modifier = Modifier.size(20.dp))
-                                        Spacer(Modifier.width(12.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Text(title, color = if (selected) Color(0xFF1ED760) else Color.White, maxLines = 1, style = MaterialTheme.typography.bodyLarge)
-                                            if (subtitle.isNotBlank()) Text(subtitle, color = Color.LightGray, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                                        Row(Modifier.weight(1f).clickable { queuePlayer.seekTo(mediaIndex, 0L) }.padding(vertical = 6.dp),
+                                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Icon(if (selected) Icons.Default.PlayArrow else if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = if (selected) Color(0xFF1ED760) else Color.LightGray, modifier = Modifier.size(20.dp))
+                                            Spacer(Modifier.width(12.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(title, color = if (selected) Color(0xFF1ED760) else Color.White, maxLines = 1, style = MaterialTheme.typography.bodyLarge)
+                                                if (subtitle.isNotBlank()) Text(subtitle, color = Color.LightGray, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                        if (!audiobookMode) {
+                                            val playlistTrack = musicIndex.tracksById[window.mediaItem.mediaId]
+                                            if (playlistTrack != null) {
+                                                IconButton(onClick = { selectedTrackForPlaylist = playlistTrack }) {
+                                                    Icon(Icons.Default.QueueMusic, contentDescription = "Titel zu Playlist hinzufügen", tint = Color(0xFF1ED760))
+                                                }
+                                            }
                                         }
                                     }
                                     Spacer(Modifier.height(5.dp))
