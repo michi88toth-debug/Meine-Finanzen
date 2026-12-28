@@ -81,15 +81,28 @@ class ArtworkManager(context: Context) {
         tracks: List<CloudTrack>,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }
     ): Result = withContext(Dispatchers.IO) {
-        val groups = tracks.groupBy { artistOf(it) to albumOf(it) }
-        val artists = groups.keys.map { it.first }.filter { it.isNotBlank() }.distinct()
-        val albums = groups.keys.filter { it.first.isNotBlank() && it.second.isNotBlank() }.distinct()
+        // Build compact unique sets instead of allocating a second map of every track.
+        val artists = LinkedHashSet<String>()
+        val albums = LinkedHashSet<Pair<String, String>>()
+        tracks.forEach { track ->
+            val artist = artistOf(track)
+            val album = albumOf(track)
+            if (artist.isNotBlank()) artists.add(artist)
+            if (artist.isNotBlank() && album.isNotBlank()) albums.add(artist to album)
+        }
         val total = artists.size + albums.size
         var completed = 0
         var artistsAdded = 0
         var albumsAdded = 0
         var skipped = 0
         withContext(Dispatchers.Main) { onProgress(0, total) }
+        suspend fun reportProgress() {
+            completed++
+            // Avoid forcing a full Compose recomposition for every single image.
+            if (completed % 8 == 0 || completed == total) {
+                withContext(Dispatchers.Main) { onProgress(completed, total) }
+            }
+        }
         for (artist in artists) {
             try {
                 val target = artistFile(artist)
@@ -99,28 +112,38 @@ class ArtworkManager(context: Context) {
                     if (imageUrl != null && saveSmallWebp(imageUrl, target)) artistsAdded++
                 }
             } finally {
-                completed++
-                withContext(Dispatchers.Main) { onProgress(completed, total) }
+                reportProgress()
             }
         }
+        var releaseDatesChanged = false
         for ((artist, album) in albums) {
             try {
                 val target = albumFile(artist, album)
-                val metadata = searchAlbumMetadata(artist, album)
-                metadata.second?.let { date ->
-                    releaseDates[key(artist + "|||" + album)] = date
-                    saveReleaseDates()
-                }
-                if (target.exists() && target.length() > 0L) skipped++
-                else {
-                    val imageUrl = metadata.first
-                    if (imageUrl != null && saveSmallWebp(imageUrl, target)) albumsAdded++
+                val cached = target.exists() && target.length() > 0L
+                val dateMissing = releaseDate(artist, album) == null
+                // Existing covers are never downloaded or looked up again.
+                // Only fetch metadata for a cached cover if its release date is still unknown.
+                if (cached && !dateMissing) {
+                    skipped++
+                } else {
+                    val metadata = searchAlbumMetadata(artist, album)
+                    metadata.second?.let { date ->
+                        releaseDates[key(artist + "|||" + album)] = date
+                        releaseDatesChanged = true
+                    }
+                    if (cached) {
+                        skipped++
+                    } else {
+                        val imageUrl = metadata.first
+                        if (imageUrl != null && saveSmallWebp(imageUrl, target)) albumsAdded++
+                        else skipped++
+                    }
                 }
             } finally {
-                completed++
-                withContext(Dispatchers.Main) { onProgress(completed, total) }
+                reportProgress()
             }
         }
+        if (releaseDatesChanged) saveReleaseDates()
         Result(artistsAdded, albumsAdded, skipped)
     }
 
