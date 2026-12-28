@@ -3,6 +3,7 @@
 name: CloudMusic Android APK
 # Rebuild for folder offline downloads and smoother search input
 # Rebuild after fixing the missing ChevronRight import
+# Rebuild for offline controls on every nested music folder
 on:
   workflow_dispatch:
   push:
