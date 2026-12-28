@@ -202,21 +202,22 @@ class ArtworkManager(context: Context) {
     }
 
     private fun searchAlbumMetadata(artist: String, album: String): Pair<String?, String?> {
-        // Search with both the original folder title and a year-free variant.
-        // Some catalogues index remasters/editions differently from local folders.
-        fun withoutYear(value: String): String = value.replace(
-            Regex("""\s*[\(\[\{（【]\s*(?:19|20)\d{2}\s*[\)\]\}）】]"""),
-            ""
-        ).trim()
-        val cleanAlbum = withoutYear(album)
-        val queries = listOf(
-            "artist:\"$artist\" album:\"$album\"",
-            "album:\"$album\"",
-            album,
-            "$artist $album",
-            "album:\"$cleanAlbum\"",
-            "$artist $cleanAlbum"
-        ).filter { it.isNotBlank() }.distinct()
+        // Keep the user's original names for storage/display, but search with
+        // several normalized variants so years and edition labels don't block matches.
+        val artists = searchVariants(artist)
+        val albums = searchVariants(album)
+        val queries = buildList {
+            artists.forEach { a ->
+                albums.forEach { b ->
+                    add("artist:\"$a\" album:\"$b\"")
+                    add("$a $b")
+                }
+            }
+            albums.forEach { b ->
+                add("album:\"$b\"")
+                add(b)
+            }
+        }.filter { it.isNotBlank() }.distinct().take(18)
 
         var bestImage: String? = null
         var bestDate: String? = null
@@ -226,20 +227,19 @@ class ArtworkManager(context: Context) {
             val data = json.optJSONArray("data") ?: continue
             for (i in 0 until data.length()) {
                 val item = data.optJSONObject(i) ?: continue
-                val titleScore = matchScore(item.optString("title"), cleanAlbum)
+                val titleScore = matchScore(item.optString("title"), album)
                 val artistScore = matchScore(item.optJSONObject("artist")?.optString("name").orEmpty(), artist)
-                // Keep artist verification, but tolerate common catalogue variations.
-                if (titleScore < 0.82 || artistScore < 0.76) continue
+                // Slightly more tolerant of punctuation, accents and edition labels,
+                // while still requiring a credible title AND artist match.
+                if (titleScore < 0.74 || artistScore < 0.72) continue
 
-                val score = titleScore * 0.7 + artistScore * 0.3
+                val score = titleScore * 0.68 + artistScore * 0.32
                 val image = item.optString("cover_big").takeIf { it.startsWith("https://") }
                     ?: item.optString("cover_medium").takeIf { it.startsWith("https://") }
                     ?: item.optString("cover_small").takeIf { it.startsWith("https://") }
                 val date = item.optString("release_date")
                     .takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
 
-                // Metadata without artwork must never stop the search: a later
-                // matching result may contain the actual cover.
                 if (date != null && bestDate == null) bestDate = date
                 if (image != null && score > bestScore) {
                     bestScore = score
@@ -289,16 +289,35 @@ class ArtworkManager(context: Context) {
     private fun albumOf(track: CloudTrack): String = musicFolders(track).lastOrNull().orEmpty()
     private fun key(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.trim().lowercase().toByteArray()).take(12).joinToString("") { "%02x".format(it) }
-    private fun normal(value: String): String = value.trim().lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
+    private fun searchVariants(value: String): List<String> {
+        val cleaned = value
+            // Remove bracketed release years, e.g. (1998), [2024].
+            .replace(Regex("""\s*[\(\[\{（【]\s*(?:19|20)\d{2}\s*[\)\]\}）】]"""), " ")
+            // Remove edition/remaster qualifiers when they are written in brackets.
+            .replace(
+                Regex("""\s*[\(\[\{（【][^)\]\}）】]*(?:remaster(?:ed)?|deluxe|expanded|anniversary|special edition|bonus tracks?|collector'?s edition|限定版)[^)\]\}）】]*[\)\]\}）】]""", RegexOption.IGNORE_CASE),
+                " "
+            )
+            // Remove common trailing edition labels without deleting meaningful title words.
+            .replace(Regex("""\s*[-–—]\s*(?:\d{4}\s+)?(?:remaster(?:ed)?|deluxe edition|expanded edition|anniversary edition|special edition)\s*$""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        return listOf(value.trim(), cleaned).filter { it.isNotBlank() }.distinct()
+    }
+
+    private fun normal(value: String): String {
+        val withoutEditions = searchVariants(value).lastOrNull().orEmpty()
+        val decomposed = java.text.Normalizer.normalize(withoutEditions, java.text.Normalizer.Form.NFD)
+        return decomposed
+            .replace(Regex("\\p{M}+"), "")
+            .lowercase()
+            .replace("&", "and")
+            .replace(Regex("[^\\p{L}\\p{N}]"), "")
+    }
+
     private fun matchScore(left: String, right: String): Double {
-        // Ignore a release year appended in brackets to a folder/album title,
-        // e.g. "Greatest Hits (2014)" versus "Greatest Hits".
-        fun withoutBracketedYear(value: String): String = value.replace(
-            Regex("""\s*[\(\[\{（【]\s*(?:19|20)\d{2}\s*[\)\]\}）】]"""),
-            ""
-        )
-        val x = normal(withoutBracketedYear(left))
-        val y = normal(withoutBracketedYear(right))
+        val x = normal(left)
+        val y = normal(right)
         if (x.isBlank() || y.isBlank()) return 0.0
         if (x == y) return 1.0
         if (x.startsWith(y) || y.startsWith(x) || x.contains(y) || y.contains(x)) {
