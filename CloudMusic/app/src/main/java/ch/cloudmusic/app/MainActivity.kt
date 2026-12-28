@@ -120,6 +120,10 @@ fun PlayerScreen() {
     val folderRowState = rememberLazyListState()
     val playlistRowState = rememberScrollState()
     val artistRowState = rememberLazyListState()
+    val recentArtistsRowState = rememberScrollState()
+    val favoriteArtistsRowState = rememberScrollState()
+    val favoriteAlbumsRowState = rememberScrollState()
+    val resumableAudiobooksRowState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val oneDrive = remember { OneDriveClient(ctx) }
     var status by remember { mutableStateOf("Verbinde OneDrive oder öffne einzelne Musikdateien.") }
@@ -200,6 +204,10 @@ fun PlayerScreen() {
         folderRowState.scrollToItem(0)
         playlistRowState.scrollTo(0)
         artistRowState.scrollToItem(0)
+        recentArtistsRowState.scrollTo(0)
+        favoriteArtistsRowState.scrollTo(0)
+        favoriteAlbumsRowState.scrollTo(0)
+        resumableAudiobooksRowState.scrollTo(0)
     }
     var showExpandedPlayer by remember { mutableStateOf(false) }
     var singleTrackDisplay by remember { mutableStateOf(false) }
@@ -1274,7 +1282,7 @@ fun PlayerScreen() {
                             if (!audiobookMode) {
                                 Text("ZULETZT GEHÖRTE KÜNSTLER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
                                 if (recentArtists.isEmpty()) Text("Hier erscheinen Künstler, sobald du einen Titel startest.", color = Color.LightGray)
-                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Row(Modifier.fillMaxWidth().horizontalScroll(recentArtistsRowState), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     recentArtists.take(20).forEach { artist ->
                                         Column(Modifier.width(88.dp).combinedClickable(onClick = { selectedArtist = artist; selectedArtistAlbum = null }, onLongClick = { recentArtistToRemove = artist }), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                             ArtworkImage(artworkManager.artistFile(artist), Modifier.size(76.dp), CircleShape, artist.take(1).uppercase())
@@ -1284,7 +1292,7 @@ fun PlayerScreen() {
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Text("FAVORITEN KÜNSTLER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
-                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.fillMaxWidth().horizontalScroll(favoriteArtistsRowState), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     favoriteArtists.sortedBy { it.lowercase() }.forEach { artist ->
                                         Column(Modifier.width(82.dp).clickable { selectedArtist = artist; selectedArtistAlbum = null }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                             ArtworkImage(artworkManager.artistFile(artist), Modifier.size(76.dp), CircleShape, artist.take(1).uppercase())
@@ -1293,7 +1301,7 @@ fun PlayerScreen() {
                                     }
                                 }
                                 Text("FAVORITEN ALBEN", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
-                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.fillMaxWidth().horizontalScroll(favoriteAlbumsRowState), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     favoriteAlbums.sortedBy { it.substringAfter("|||").lowercase() }.forEach { key ->
                                         val artistName = key.substringBefore("|||")
                                         val albumName = key.substringAfter("|||", "")
@@ -1312,7 +1320,7 @@ fun PlayerScreen() {
                                     audiobookRecent.filterNot { it.bookKey == audiobookNowBookKey }.sortedByDescending { it.updatedAt }
                                 ).take(10)
                                 if (resumable.isEmpty()) Text("Hier erscheinen deine begonnenen Hörbücher.", color = Color.LightGray)
-                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.fillMaxWidth().horizontalScroll(resumableAudiobooksRowState), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     resumable.forEach { saved ->
                                         Column(Modifier.width(100.dp).combinedClickable(onClick = { resumeAudiobook(saved.bookKey) }, onLongClick = { recentBookToRemove = saved.bookKey }), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                             ArtworkImage(
