@@ -71,3 +71,5 @@ jobs:
 # Rebuild for fixed three-line folder label height
 
 # Rebuild after stabilizing all horizontal rows and reducing artwork memory usage
+
+# Rebuild after making crash diagnostics dismissible without resetting local data
