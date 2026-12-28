@@ -101,7 +101,13 @@ class MainActivity : ComponentActivity() {
         val crashFile = getFileStreamPath("cloudmusic_crashlog.txt")
         val crashText = try { if (crashFile.exists()) crashFile.readText() else null } catch (_: Exception) { null }
         if (!crashText.isNullOrBlank()) {
-            setContent { CrashReportScreen(crashText) }
+            setContent {
+                CrashReportScreen(crashText) {
+                    // Nur das Diagnoseprotokoll entfernen; lokale Bibliothek und Datenbank bleiben unverändert.
+                    try { crashFile.delete() } catch (_: Exception) { }
+                    setContent { PlayerScreen() }
+                }
+            }
         } else {
             setContent { PlayerScreen() }
         }
@@ -1972,7 +1978,7 @@ fun formatPlaybackTime(milliseconds: Long): String {
 }
 
 @Composable
-fun CrashReportScreen(crashText: String) {
+fun CrashReportScreen(crashText: String, onClose: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF1ED760), background = Color(0xFF101411))) {
         Column(
@@ -1987,6 +1993,9 @@ fun CrashReportScreen(crashText: String) {
                 android.widget.Toast.makeText(ctx, "Fehlertext kopiert", android.widget.Toast.LENGTH_SHORT).show()
             }, modifier = Modifier.fillMaxWidth()) {
                 Text("Fehlertext kopieren")
+            }
+            Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
+                Text("Schliessen und App öffnen")
             }
             Text("Fehlerprotokoll:", color = Color(0xFF1ED760))
             androidx.compose.foundation.text.selection.SelectionContainer {
