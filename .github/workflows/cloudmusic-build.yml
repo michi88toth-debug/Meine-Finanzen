@@ -63,3 +63,5 @@ jobs:
           if-no-files-found: error
 
 # Trigger fixed three-line carousel label layout build
+
+# Rebuild for album-style folder pages and search tuning
