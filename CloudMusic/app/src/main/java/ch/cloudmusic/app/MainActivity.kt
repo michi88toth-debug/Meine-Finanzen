@@ -72,6 +72,8 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
 data class AudiobookResume(val bookKey: String, val trackId: String, val volumeKey: String, val positionMs: Long, val updatedAt: Long)
@@ -313,15 +315,18 @@ fun PlayerScreen() {
         }
         songs = restored.map { it.first }; names = restored.map { it.second }
         try {
-            val libraryFile = ctx.getFileStreamPath("cloudmusic_tracks.json")
-            if (libraryFile.exists()) {
-                val cached = JSONArray(libraryFile.readText())
-                cloudTracks = (0 until cached.length()).map { i ->
-                    val item = cached.getJSONObject(i)
-                    CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
+            val loadedTracks = withContext(Dispatchers.IO) {
+                val libraryFile = ctx.getFileStreamPath("cloudmusic_tracks.json")
+                if (!libraryFile.isFile) emptyList() else {
+                    val cached = JSONArray(libraryFile.readText())
+                    (0 until cached.length()).map { i ->
+                        val item = cached.getJSONObject(i)
+                        CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
+                    }
                 }
-                status = "${cloudTracks.size} Titel aus gespeicherter Bibliothek geladen."
             }
+            cloudTracks = loadedTracks
+            if (loadedTracks.isNotEmpty()) status = "${loadedTracks.size} Titel aus gespeicherter Bibliothek geladen."
         } catch (_: Exception) { }
         try {
             val raw = ctx.getSharedPreferences("cm_playlists", 0).getString("items", "[]") ?: "[]"
@@ -346,13 +351,16 @@ fun PlayerScreen() {
             // Playergetrennter Scan-Status wird direkt aus den jeweiligen Einstellungen angezeigt.
             if (finished) {
                 try {
-                    val json = ctx.openFileInput("cloudmusic_tracks.json").bufferedReader().use { it.readText() }
-                    val array = JSONArray(json)
-                    cloudTracks = (0 until array.length()).map { i ->
-                        val item = array.getJSONObject(i)
-                        CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
+                    val loadedTracks = withContext(Dispatchers.IO) {
+                        val json = ctx.openFileInput("cloudmusic_tracks.json").bufferedReader().use { it.readText() }
+                        val array = JSONArray(json)
+                        (0 until array.length()).map { i ->
+                            val item = array.getJSONObject(i)
+                            CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
+                        }
                     }
-                    status = cloudTracks.size.toString() + " Titel geladen."
+                    cloudTracks = loadedTracks
+                    status = loadedTracks.size.toString() + " Titel geladen."
                     scanNotice = "OneDrive-Import abgeschlossen: ${cloudTracks.size} Musiktitel wurden geladen."
                     selectedTrackIds = emptySet()
                 } catch (e: Exception) {
@@ -373,17 +381,22 @@ fun PlayerScreen() {
 
     LaunchedEffect(Unit) {
         try {
-            val file = ctx.getFileStreamPath("cloudmusic_audiobooks.json")
-            if (file.exists()) {
-                val array = JSONArray(file.readText())
-                audiobookTracks = (0 until array.length()).map { i ->
-                    val item = array.getJSONObject(i)
-                    CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
+            val loaded = withContext(Dispatchers.IO) {
+                val file = ctx.getFileStreamPath("cloudmusic_audiobooks.json")
+                val tracks = if (!file.isFile) emptyList() else {
+                    val array = JSONArray(file.readText())
+                    (0 until array.length()).map { i ->
+                        val item = array.getJSONObject(i)
+                        CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
+                    }
                 }
+                val resumeJson = ctx.getSharedPreferences("cm_audiobooks", 0).getString("recent_books", "[]") ?: "[]"
+                val resumeArray = JSONArray(resumeJson)
+                val recent = (0 until resumeArray.length()).map { i -> resumeArray.getJSONObject(i).let { AudiobookResume(it.getString("bookKey"), it.getString("trackId"), it.getString("volumeKey"), it.optLong("positionMs"), it.optLong("updatedAt")) } }.sortedByDescending { it.updatedAt }.take(10)
+                tracks to recent
             }
-            val resumeJson = ctx.getSharedPreferences("cm_audiobooks", 0).getString("recent_books", "[]") ?: "[]"
-            val resumeArray = JSONArray(resumeJson)
-            audiobookRecent = (0 until resumeArray.length()).map { i -> resumeArray.getJSONObject(i).let { AudiobookResume(it.getString("bookKey"), it.getString("trackId"), it.getString("volumeKey"), it.optLong("positionMs"), it.optLong("updatedAt")) } }.sortedByDescending { it.updatedAt }.take(10)
+            audiobookTracks = loaded.first
+            audiobookRecent = loaded.second
             showResumePrompt = ctx.getSharedPreferences("cm_audiobooks", 0).getBoolean("sleep_expired", false)
         } catch (_: Exception) { }
     }
@@ -401,13 +414,16 @@ fun PlayerScreen() {
             // Playergetrennter Scan-Status wird direkt aus den jeweiligen Einstellungen angezeigt.
             if (finished) {
                 try {
-                    val json = ctx.openFileInput("cloudmusic_audiobooks.json").bufferedReader().use { it.readText() }
-                    val array = JSONArray(json)
-                    audiobookTracks = (0 until array.length()).map { i ->
-                        val item = array.getJSONObject(i)
-                        CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
+                    val loadedTracks = withContext(Dispatchers.IO) {
+                        val json = ctx.openFileInput("cloudmusic_audiobooks.json").bufferedReader().use { it.readText() }
+                        val array = JSONArray(json)
+                        (0 until array.length()).map { i ->
+                            val item = array.getJSONObject(i)
+                            CloudTrack(item.getString("id"), item.getString("name"), item.getString("url"))
+                        }
                     }
-                    status = audiobookTracks.size.toString() + " Hörbuchtitel geladen."
+                    audiobookTracks = loadedTracks
+                    status = loadedTracks.size.toString() + " Hörbuchtitel geladen."
                     scanNotice = "Hörbuch-Import abgeschlossen: ${audiobookTracks.size} Titel wurden geladen."
                 } catch (e: Exception) {
                     status = "Hörbuchbibliothek konnte nicht geöffnet werden: " + (e.message ?: "")
