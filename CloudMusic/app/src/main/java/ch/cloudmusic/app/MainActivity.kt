@@ -541,11 +541,15 @@ fun PlayerScreen() {
         }
     }
 
+    fun musicFolders(track: CloudTrack): List<String> =
+        track.name.substringBeforeLast(" · ", "").split("/").filter { it.isNotBlank() }
+            .dropWhile { it.equals("Sound", true) }
+
     fun artistOf(track: CloudTrack): String {
-        val parts = track.name.substringBeforeLast(" · ", "").split("/")
+        val parts = musicFolders(track)
         return if (parts.size >= 2) parts[parts.size - 2] else parts.firstOrNull() ?: "Unbekannter Interpret"
     }
-    fun albumOf(track: CloudTrack): String = track.name.substringBeforeLast(" · ", "").substringAfterLast("/")
+    fun albumOf(track: CloudTrack): String = musicFolders(track).lastOrNull().orEmpty()
     // Build reusable library indexes away from the UI thread. The home screen
     // and playlist artwork must not repeatedly scan the complete library.
     data class MusicIndex(
@@ -613,11 +617,13 @@ fun PlayerScreen() {
         current = tracks[start].name.substringAfterLast(" · ")
         recordRecentArtist(artistOf(tracks[start]))
     }
-    fun audiobookParts(track: CloudTrack): List<String> {
-        val folders = track.name.substringBeforeLast(" · ").split("/").filter { it.isNotBlank() }
-        return if (folders.size >= 3) folders.drop(1) else folders
-    }
-    fun audiobookAuthor(track: CloudTrack): String = track.name.substringBeforeLast(" · ").split("/").filter { it.isNotBlank() }.firstOrNull().orEmpty()
+    fun audiobookParts(track: CloudTrack): List<String> =
+        track.name.substringBeforeLast(" · ").split("/").filter { it.isNotBlank() }
+            .dropWhile { it.equals("Hörbücher", true) }
+
+    // The configured audiobook layout is Buch/Bände/Titel.mp3; it does not
+    // contain an author folder, so never mistake the root or book folder for an author.
+    fun audiobookAuthor(track: CloudTrack): String = ""
     fun audiobookBookKey(track: CloudTrack): String = audiobookParts(track).firstOrNull() ?: track.name.substringBeforeLast(" · ")
     fun audiobookVolumeKey(track: CloudTrack): String = audiobookParts(track).take(2).joinToString("/").ifBlank { audiobookBookKey(track) }
     fun playAudiobookVolume(bookKey: String, volumeKey: String, selectedTrackId: String, positionMs: Long = 0L) {
