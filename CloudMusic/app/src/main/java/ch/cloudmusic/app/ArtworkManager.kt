@@ -79,6 +79,7 @@ class ArtworkManager(context: Context) {
 
     suspend fun fillMissing(
         tracks: List<CloudTrack>,
+        forceRefresh: Boolean = false,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }
     ): Result = withContext(Dispatchers.IO) {
         // Build compact unique sets instead of allocating a second map of every track.
@@ -106,8 +107,9 @@ class ArtworkManager(context: Context) {
         for (artist in artists) {
             try {
                 val target = artistFile(artist)
-                if (target.exists() && target.length() > 0L) skipped++
+                if (!forceRefresh && target.exists() && target.length() > 0L) skipped++
                 else {
+                    if (forceRefresh) target.delete()
                     val imageUrl = searchArtistImage(artist)
                     if (imageUrl != null && saveSmallWebp(imageUrl, target)) artistsAdded++
                 }
@@ -121,9 +123,9 @@ class ArtworkManager(context: Context) {
                 val target = albumFile(artist, album)
                 val cached = target.exists() && target.length() > 0L
                 val dateMissing = releaseDate(artist, album) == null
-                // Existing covers are never downloaded or looked up again.
-                // Only fetch metadata for a cached cover if its release date is still unknown.
-                if (cached && !dateMissing) {
+                // A forced refresh replaces existing artwork with the best newly found match.
+                if (forceRefresh) target.delete()
+                if (cached && !forceRefresh && !dateMissing) {
                     skipped++
                 } else {
                     val metadata = searchAlbumMetadata(artist, album)
@@ -131,7 +133,7 @@ class ArtworkManager(context: Context) {
                         releaseDates[key(artist + "|||" + album)] = date
                         releaseDatesChanged = true
                     }
-                    if (cached) {
+                    if (cached && !forceRefresh) {
                         skipped++
                     } else {
                         val imageUrl = metadata.first
@@ -148,14 +150,15 @@ class ArtworkManager(context: Context) {
     }
 
     private fun searchArtistImage(name: String): String? {
-        // Known catalogue aliases plus the original folder name. This handles
-        // names such as "Die drei Fragezeichen", which catalogues often index as
-        // "Die drei ???", without accepting arbitrary similar artists.
-        val aliases = when (normal(name)) {
-            "diedreifragezeichen" -> listOf("Die drei ???", "The Three Investigators")
+        // Strip episode information accidentally included in an artist folder name.
+        val baseArtist = artistSearchName(name)
+        // Known catalogue aliases plus the original folder name.
+        val aliases = when {
+            normal(baseArtist) in setOf("diedreifragezeichen", "diedreifragezeichenfolge") ->
+                listOf("Die drei ???", "The Three Investigators")
             else -> emptyList()
         }
-        val candidates = (listOf(name) + aliases).distinctBy { normal(it) }
+        val candidates = (listOf(baseArtist, name) + aliases).distinctBy { normal(it) }
 
         // Deezer: try each known spelling and accept only an exact normalized
         // match against one of the requested names.
@@ -204,8 +207,8 @@ class ArtworkManager(context: Context) {
     private fun searchAlbumMetadata(artist: String, album: String): Pair<String?, String?> {
         // Keep the user's original names for storage/display, but search with
         // several normalized variants so years and edition labels don't block matches.
-        val artists = searchVariants(artist)
-        val albums = searchVariants(album)
+        val artists = searchVariants(artistSearchName(artist))
+        val albums = albumSearchVariants(artist, album)
         val queries = buildList {
             artists.forEach { a ->
                 albums.forEach { b ->
@@ -287,6 +290,40 @@ class ArtworkManager(context: Context) {
         return if (folders.size >= 2) folders[folders.size - 2] else folders.firstOrNull().orEmpty()
     }
     private fun albumOf(track: CloudTrack): String = musicFolders(track).lastOrNull().orEmpty()
+    private fun artistSearchName(value: String): String {
+        val compact = value.trim()
+        // Preserve the canonical series name when episode metadata is appended to it.
+        val threeQuestionMarks = Regex("""(?i)^\s*die\s+drei\s+(?:fragezeichen|\?{3})\b?""")
+        if (threeQuestionMarks.containsMatchIn(compact)) return "Die drei ???"
+        return compact
+            .replace(Regex("""(?i)\s*[-–—|:]?\s*(?:folge|episode|nr\.?|nummer)\s*#?\s*\d+.*$"""), "")
+            .trim().trimEnd('-', '–', '—', '|', ':').trim()
+            .ifBlank { compact }
+    }
+
+    private fun albumSearchVariants(artist: String, album: String): List<String> {
+        val candidates = LinkedHashSet<String>()
+        candidates.addAll(searchVariants(album))
+        val artistNames = listOf(artist, artistSearchName(artist), "Die drei Fragezeichen", "Die drei ???")
+            .distinctBy { normal(it) }
+        for (name in artistNames) {
+            val escaped = Regex.escape(name)
+            val withoutArtist = album.replace(Regex("""(?i)^\s*$escaped\s*[-–—|:]?\s*"""), "").trim()
+            if (withoutArtist.isNotBlank() && normal(withoutArtist) != normal(album)) {
+                candidates.addAll(searchVariants(withoutArtist))
+            }
+        }
+        // Remove episode number markers while keeping the actual episode title.
+        val episodeClean = candidates.toList().map { candidate ->
+            candidate
+                .replace(Regex("""(?i)^\s*(?:folge|episode|nr\.?|nummer)\s*#?\s*\d+\s*[-–—|:]?\s*"""), "")
+                .replace(Regex("""(?i)\s*[-–—|:]?\s*\((?:folge|episode|nr\.?|nummer)\s*#?\s*\d+\)\s*$"""), "")
+                .trim()
+        }
+        episodeClean.filter { it.isNotBlank() && it.any(Char::isLetter) }.forEach { candidates.add(it) }
+        return candidates.filter { it.isNotBlank() && it.any(Char::isLetter) }.distinct().take(10)
+    }
+
     private fun key(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.trim().lowercase().toByteArray()).take(12).joinToString("") { "%02x".format(it) }
     private fun searchVariants(value: String): List<String> {
