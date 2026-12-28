@@ -101,7 +101,9 @@ fun PlayerScreen() {
     var status by remember { mutableStateOf("Verbinde OneDrive oder öffne einzelne Musikdateien.") }
     val offlineStorage = remember { OfflineStorage(ctx) }
     val artworkManager = remember { ArtworkManager(ctx) }
+    val audiobookArtworkManager = remember { AudiobookArtworkManager(ctx) }
     var artworkBusy by remember { mutableStateOf(false) }
+    var audiobookArtworkBusy by remember { mutableStateOf(false) }
     var offlineCollections by remember { mutableStateOf(offlineStorage.collections()) }
     var offlineBusyKey by remember { mutableStateOf<String?>(null) }
     var offlineProgress by remember { mutableStateOf(0 to 0) }
@@ -869,19 +871,40 @@ fun PlayerScreen() {
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                             DropdownMenuItem(text = { Text(if (audiobookMode) "Hörbuchordner festlegen" else "Musikordner festlegen") }, onClick = { menuExpanded = false; openOneDriveFolderPicker() })
                             DropdownMenuItem(text = { Text("Datenbank aktualisieren") }, onClick = { menuExpanded = false; rescanSavedLibrary(audiobookMode) })
-                            if (!audiobookMode) DropdownMenuItem(text = { Text(if (artworkBusy) "Bilder werden ergänzt …" else "Bilder und Cover ergänzen") }, enabled = !artworkBusy && cloudTracks.isNotEmpty(), onClick = {
-                                menuExpanded = false
-                                if (!artworkBusy) scope.launch {
-                                    artworkBusy = true
-                                    status = "Suche fehlende Künstlerbilder und Album-Cover …"
-                                    try {
-                                        val result = artworkManager.fillMissing(cloudTracks)
-                                        status = "Bilder ergänzt: ${result.artistsAdded} Künstlerbilder, ${result.albumsAdded} Album-Cover. Bereits vorhanden: ${result.skipped}."
-                                    } catch (e: Exception) {
-                                        status = "Bilder konnten nicht vollständig ergänzt werden: ${e.message ?: "Unbekannter Fehler"}"
-                                    } finally { artworkBusy = false }
-                                }
-                            })
+                            if (audiobookMode) {
+                                DropdownMenuItem(
+                                    text = { Text(if (audiobookArtworkBusy) "Hörbuchcover werden ergänzt …" else "Hörbuchbilder und Cover ergänzen") },
+                                    enabled = !audiobookArtworkBusy && audiobookTracks.isNotEmpty(),
+                                    onClick = {
+                                        menuExpanded = false
+                                        if (!audiobookArtworkBusy) scope.launch {
+                                            audiobookArtworkBusy = true
+                                            status = "Suche fehlende Hörbuchcover in öffentlichen Buchkatalogen …"
+                                            try {
+                                                val books = audiobookTracks.map { AudiobookArtworkManager.Book(audiobookBookKey(it).substringAfterLast("/"), audiobookAuthor(it)) }
+                                                val result = audiobookArtworkManager.fillMissing(books)
+                                                status = "Hörbuchcover ergänzt: ${result.added}. Bereits vorhanden: ${result.skipped}. Nicht gefundene Titel bleiben ohne Bild."
+                                            } catch (e: Exception) {
+                                                status = "Hörbuchcover konnten nicht vollständig ergänzt werden: ${e.message ?: "Unbekannter Fehler"}"
+                                            } finally { audiobookArtworkBusy = false }
+                                        }
+                                    }
+                                )
+                            } else {
+                                DropdownMenuItem(text = { Text(if (artworkBusy) "Bilder werden ergänzt …" else "Bilder und Cover ergänzen") }, enabled = !artworkBusy && cloudTracks.isNotEmpty(), onClick = {
+                                    menuExpanded = false
+                                    if (!artworkBusy) scope.launch {
+                                        artworkBusy = true
+                                        status = "Suche fehlende Künstlerbilder und Album-Cover …"
+                                        try {
+                                            val result = artworkManager.fillMissing(cloudTracks)
+                                            status = "Bilder ergänzt: ${result.artistsAdded} Künstlerbilder, ${result.albumsAdded} Album-Cover. Bereits vorhanden: ${result.skipped}."
+                                        } catch (e: Exception) {
+                                            status = "Bilder konnten nicht vollständig ergänzt werden: ${e.message ?: "Unbekannter Fehler"}"
+                                        } finally { artworkBusy = false }
+                                    }
+                                })
+                            }
                             if (!audiobookMode) DropdownMenuItem(text = { Text("Einstellungen") }, onClick = { menuExpanded = false; showSettings = true })
                             DropdownMenuItem(text = { Text("Bibliothek zurücksetzen") }, onClick = { menuExpanded = false; showResetConfirm = true })
                         }
@@ -1241,7 +1264,16 @@ fun PlayerScreen() {
                                     books.forEach { book ->
                                         Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp), color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
                                             Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                                Row(Modifier.weight(1f).clickable { selectedAudiobookAlbum = book; selectedAudiobookVolume = null }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(book.substringAfterLast("/"), color = Color.White) }
+                                                Row(Modifier.weight(1f).clickable { selectedAudiobookAlbum = book; selectedAudiobookVolume = null }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                    ArtworkImage(
+                                                        audiobookArtworkManager.bookFile(book.substringAfterLast("/"), audiobookAuthor(audiobookTracks.first { audiobookBookKey(it) == book })),
+                                                        Modifier.size(48.dp),
+                                                        RoundedCornerShape(8.dp),
+                                                        "♫"
+                                                    )
+                                                    Spacer(Modifier.width(12.dp))
+                                                    Text(book.substringAfterLast("/"), color = Color.White)
+                                                }
                                                 val bookOfflineKey = "audiobook:" + book
                                                 val bookTracks = audiobookTracks.filter { audiobookBookKey(it) == book }.sortedBy { it.name.lowercase() }
                                                 IconButton(enabled = offlineBusyKey == null, onClick = { toggleOfflineCollection(bookOfflineKey, "audiobook", book.substringAfterLast("/"), bookTracks) }) {
