@@ -879,7 +879,7 @@ fun PlayerScreen() {
                                 Text(miniTitle, color = Color.White, maxLines = 1, style = MaterialTheme.typography.titleSmall)
                             }
                             IconButton(onClick = { if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else { stopOtherPlayer(audiobookMode); it.play() } } else controller?.let { if (it.isPlaying) it.pause() else { stopOtherPlayer(false); it.play() } } }) {
-                                Icon(if ((if (audiobookMode) audiobookController?.isPlaying else isPlaying) == true) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color(0xFF1ED760))
+                                Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color(0xFF1ED760))
                             }
                         }
                     }
