@@ -154,6 +154,39 @@ class OneDriveClient(private val context: Context) {
     }
 
 
+    // Download through the authenticated Graph /content endpoint. Microsoft redirects
+    // this request to a short-lived download URL; OkHttp follows that redirect.
+    suspend fun downloadItemToFile(itemId: String, target: java.io.File) = withContext(Dispatchers.IO) {
+        require(itemId.isNotBlank()) { "OneDrive-Datei-ID fehlt." }
+        val access = validAccessToken()
+        target.parentFile?.mkdirs()
+        val temp = java.io.File(target.parentFile, target.name + ".part")
+        val request = Request.Builder()
+            .url("https://graph.microsoft.com/v1.0/me/drive/items/$itemId/content")
+            .header("Authorization", "Bearer $access")
+            .header("Accept", "*/*")
+            .get()
+            .build()
+        try {
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val detail = response.body?.string().orEmpty().take(250)
+                    throw IllegalStateException("OneDrive-Download fehlgeschlagen (HTTP ${response.code}) ${detail}")
+                }
+                val body = response.body ?: throw IllegalStateException("OneDrive lieferte keine Audiodaten.")
+                body.byteStream().use { input ->
+                    temp.outputStream().buffered().use { output -> input.copyTo(output) }
+                }
+            }
+            if (!temp.isFile || temp.length() == 0L) throw IllegalStateException("Die heruntergeladene Audiodatei ist leer.")
+            if (target.exists()) target.delete()
+            if (!temp.renameTo(target)) throw IllegalStateException("Offline-Datei konnte nicht gespeichert werden.")
+        } catch (e: Exception) {
+            temp.delete()
+            throw e
+        }
+    }
+
     suspend fun downloadUrlToFile(downloadUrl: String, target: java.io.File) = withContext(Dispatchers.IO) {
         target.parentFile?.mkdirs()
         val temp = java.io.File(target.parentFile, target.name + ".part")
