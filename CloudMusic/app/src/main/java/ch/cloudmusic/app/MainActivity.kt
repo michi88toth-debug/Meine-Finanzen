@@ -1111,28 +1111,29 @@ fun PlayerScreen() {
                         } else {
                             val album = selectedArtistAlbum!!
                             val tracks = cloudTracks.filter { artistOf(it).equals(artist, true) && albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
-                            Column(Modifier.fillMaxWidth().weight(1f)) {
-                                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 112.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                    Spacer(Modifier.height(10.dp))
-                                    ArtworkImage(artworkManager.albumFile(artist, album), Modifier.size(176.dp), RoundedCornerShape(18.dp), "♪")
-                                    Spacer(Modifier.height(14.dp))
-                                    Text(album, color = Color.White, style = MaterialTheme.typography.headlineSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(artist, color = Color.LightGray, style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                }
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Spacer(Modifier.weight(1f))
-                                val offlineKey = "music_album:" + artist + "|||" + album
-                                IconButton(enabled = offlineBusyKey == null, onClick = { toggleOfflineCollection(offlineKey, "music_album", artist + " · " + album, tracks) }) {
-                                    if (offlineBusyKey == offlineKey) {
-                                        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF1ED760))
-                                            Text("${offlineProgress.first}/${offlineProgress.second}", fontSize = 8.sp, color = Color.White)
+                            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                                item {
+                                    Column(Modifier.fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                        Spacer(Modifier.height(10.dp))
+                                        ArtworkImage(artworkManager.albumFile(artist, album), Modifier.size(176.dp), RoundedCornerShape(18.dp), "♪")
+                                        Spacer(Modifier.height(14.dp))
+                                        Text(album, color = Color.White, style = MaterialTheme.typography.headlineSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(artist, color = Color.LightGray, style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Spacer(Modifier.weight(1f))
+                                            val offlineKey = "music_album:" + artist + "|||" + album
+                                            IconButton(enabled = offlineBusyKey == null, onClick = { toggleOfflineCollection(offlineKey, "music_album", artist + " · " + album, tracks) }) {
+                                                if (offlineBusyKey == offlineKey) {
+                                                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF1ED760))
+                                                        Text("${offlineProgress.first}/${offlineProgress.second}", fontSize = 8.sp, color = Color.White)
+                                                    }
+                                                } else Icon(if (offlineStorage.isSaved(offlineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline, contentDescription = if (offlineStorage.isSaved(offlineKey)) "Album offline entfernen" else "Album herunterladen", tint = Color(0xFF1ED760))
+                                            }
                                         }
-                                    } else Icon(if (offlineStorage.isSaved(offlineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline, contentDescription = if (offlineStorage.isSaved(offlineKey)) "Album offline entfernen" else "Album herunterladen", tint = Color(0xFF1ED760))
+                                    }
                                 }
-                            }
-                                LazyColumn(Modifier.weight(1f)) {
                                 itemsIndexed(tracks) { _, track ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                         Row(Modifier.weight(1f).clickable { playArtistAlbumTrack(artist, album, track) }.padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
