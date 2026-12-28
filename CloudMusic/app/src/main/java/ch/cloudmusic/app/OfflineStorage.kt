@@ -39,7 +39,7 @@ class OfflineStorage(context: Context) {
             }.toList().sortedBy { it.title.lowercase() }
         }
 
-    suspend fun download(key: String, kind: String, title: String, tracks: List<CloudTrack>, onProgress: (Int, Int) -> Unit = {}) =
+    suspend fun download(key: String, kind: String, title: String, tracks: List<CloudTrack>, onProgress: (Int, Int) -> Unit = { _, _ -> }) =
         withContext(Dispatchers.IO) {
             require(tracks.isNotEmpty()) { "Keine Titel zum Herunterladen vorhanden." }
             val client = OneDriveClient(appContext)
