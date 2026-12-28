@@ -181,6 +181,8 @@ fun PlayerScreen() {
     var audiobookBusy by remember { mutableStateOf(false) }
     var folderTargetAudiobook by remember { mutableStateOf(false) }
     var audiobookController by remember { mutableStateOf<MediaController?>(null) }
+    var audiobookMiniTitle by remember { mutableStateOf("Noch kein Hörbuch") }
+    var audiobookNowBookKey by remember { mutableStateOf<String?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
     var showRepeatOptions by remember { mutableStateOf(false) }
@@ -444,7 +446,21 @@ fun PlayerScreen() {
                 repeatMode = it.repeatMode
                 playerPositionMs = it.currentPosition.coerceAtLeast(0L)
                 playerDurationMs = it.duration.takeIf { duration -> duration > 0L } ?: 0L
-            } ?: run { playerPositionMs = 0L; playerDurationMs = 0L }
+                if (audiobookMode) {
+                    val metadata = it.mediaMetadata
+                    audiobookMiniTitle = metadata.albumTitle?.toString()?.takeIf { title -> title.isNotBlank() }
+                        ?: metadata.title?.toString()?.takeIf { title -> title.isNotBlank() }
+                        ?: "Noch kein Hörbuch"
+                    audiobookNowBookKey = metadata.albumTitle?.toString()?.takeIf { title -> title.isNotBlank() }
+                }
+            } ?: run {
+                playerPositionMs = 0L
+                playerDurationMs = 0L
+                if (audiobookMode) {
+                    audiobookMiniTitle = "Noch kein Hörbuch"
+                    audiobookNowBookKey = null
+                }
+            }
             delay(300)
         }
     }
@@ -909,7 +925,7 @@ fun PlayerScreen() {
             containerColor = Color(0xFF101411),
             bottomBar = {
                 Column {
-                    val miniTitle = if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch" else current
+                    val miniTitle = if (audiobookMode) audiobookMiniTitle else current
                     Surface(Modifier.fillMaxWidth().clickable { showExpandedPlayer = true }, color = Color(0xFF173F37), shape = RoundedCornerShape(18.dp)) {
                         Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Surface(Modifier.size(46.dp), shape = RoundedCornerShape(10.dp), color = Color(0xFF285A4E)) {
@@ -1103,7 +1119,10 @@ fun PlayerScreen() {
 
                             } else {
                                 Text("FORTSETZEN", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
-                                val resumable = audiobookRecent.sortedByDescending { it.updatedAt }.take(10)
+                                val resumable = (
+                                    audiobookRecent.filter { it.bookKey == audiobookNowBookKey }.sortedByDescending { it.updatedAt } +
+                                    audiobookRecent.filterNot { it.bookKey == audiobookNowBookKey }.sortedByDescending { it.updatedAt }
+                                ).take(10)
                                 if (resumable.isEmpty()) Text("Hier erscheinen deine begonnenen Hörbücher.", color = Color.LightGray)
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     resumable.forEach { saved ->
