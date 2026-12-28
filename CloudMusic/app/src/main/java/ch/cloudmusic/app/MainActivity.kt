@@ -56,6 +56,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.documentfile.provider.DocumentFile
@@ -98,6 +100,8 @@ fun PlayerScreen() {
     val oneDrive = remember { OneDriveClient(ctx) }
     var status by remember { mutableStateOf("Verbinde OneDrive oder öffne einzelne Musikdateien.") }
     val offlineStorage = remember { OfflineStorage(ctx) }
+    val artworkManager = remember { ArtworkManager(ctx) }
+    var artworkBusy by remember { mutableStateOf(false) }
     var offlineCollections by remember { mutableStateOf(offlineStorage.collections()) }
     var offlineBusyKey by remember { mutableStateOf<String?>(null) }
     var offlineProgress by remember { mutableStateOf(0 to 0) }
@@ -865,6 +869,19 @@ fun PlayerScreen() {
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                             DropdownMenuItem(text = { Text(if (audiobookMode) "Hörbuchordner festlegen" else "Musikordner festlegen") }, onClick = { menuExpanded = false; openOneDriveFolderPicker() })
                             DropdownMenuItem(text = { Text("Datenbank aktualisieren") }, onClick = { menuExpanded = false; rescanSavedLibrary(audiobookMode) })
+                            if (!audiobookMode) DropdownMenuItem(text = { Text(if (artworkBusy) "Bilder werden ergänzt …" else "Bilder und Cover ergänzen") }, enabled = !artworkBusy && cloudTracks.isNotEmpty(), onClick = {
+                                menuExpanded = false
+                                if (!artworkBusy) scope.launch {
+                                    artworkBusy = true
+                                    status = "Suche fehlende Künstlerbilder und Album-Cover …"
+                                    try {
+                                        val result = artworkManager.fillMissing(cloudTracks)
+                                        status = "Bilder ergänzt: ${result.artistsAdded} Künstlerbilder, ${result.albumsAdded} Album-Cover. Bereits vorhanden: ${result.skipped}."
+                                    } catch (e: Exception) {
+                                        status = "Bilder konnten nicht vollständig ergänzt werden: ${e.message ?: "Unbekannter Fehler"}"
+                                    } finally { artworkBusy = false }
+                                }
+                            })
                             if (!audiobookMode) DropdownMenuItem(text = { Text("Einstellungen") }, onClick = { menuExpanded = false; showSettings = true })
                             DropdownMenuItem(text = { Text("Bibliothek zurücksetzen") }, onClick = { menuExpanded = false; showResetConfirm = true })
                         }
@@ -900,9 +917,7 @@ fun PlayerScreen() {
                         }
                         if (selectedArtistAlbum == null) {
                             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                Surface(Modifier.size(150.dp), shape = CircleShape, color = Color(0xFF294B36)) {
-                                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760), style = MaterialTheme.typography.displayLarge) }
-                                }
+                                ArtworkImage(artworkManager.artistFile(artist), Modifier.size(150.dp), CircleShape, artist.take(1).uppercase())
                                 Spacer(Modifier.height(14.dp))
                                 Text(artist, color = Color.White, style = MaterialTheme.typography.headlineLarge)
                                 Text("${albums.size} Alben · ${cloudTracks.count { artistOf(it).equals(artist, true) }} Titel", color = Color.LightGray)
@@ -912,9 +927,7 @@ fun PlayerScreen() {
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                     albums.forEach { album ->
                                         Column(Modifier.width(94.dp).clickable { selectedArtistAlbum = album }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                            Surface(Modifier.size(82.dp), shape = CircleShape, color = Color(0xFF294B36)) {
-                                                Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Default.Album, null, tint = Color(0xFF1ED760), modifier = Modifier.size(38.dp)) }
-                                            }
+                                            ArtworkImage(artworkManager.albumFile(artist, album), Modifier.size(82.dp), RoundedCornerShape(12.dp), "♪")
                                             Spacer(Modifier.height(7.dp))
                                             Text(album, color = Color.White, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall)
                                         }
@@ -965,7 +978,7 @@ fun PlayerScreen() {
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     recentArtists.take(20).forEach { artist ->
                                         Column(Modifier.width(88.dp).clickable { selectedArtist = artist; selectedArtistAlbum = null }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                            Surface(Modifier.size(76.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760), style = MaterialTheme.typography.headlineMedium) } }
+                                            ArtworkImage(artworkManager.artistFile(artist), Modifier.size(76.dp), CircleShape, artist.take(1).uppercase())
                                             Spacer(Modifier.height(6.dp)); Text(artist, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                         }
                                     }
@@ -975,7 +988,7 @@ fun PlayerScreen() {
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     favoriteArtists.sortedBy { it.lowercase() }.forEach { artist ->
                                         Column(Modifier.width(82.dp).clickable { selectedArtist = artist; selectedArtistAlbum = null }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                            Surface(Modifier.size(76.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760), style = MaterialTheme.typography.headlineMedium) } }
+                                            ArtworkImage(artworkManager.artistFile(artist), Modifier.size(76.dp), CircleShape, artist.take(1).uppercase())
                                             Spacer(Modifier.height(5.dp)); Text(artist, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                         }
                                     }
@@ -986,7 +999,7 @@ fun PlayerScreen() {
                                         val artistName = key.substringBefore("|||")
                                         val albumName = key.substringAfter("|||", "")
                                         Column(Modifier.width(82.dp).clickable { selectedArtist = artistName; selectedArtistAlbum = albumName; homeTab = 2 }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                            Surface(Modifier.size(76.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Default.Album, null, tint = Color(0xFF1ED760), modifier = Modifier.size(34.dp)) } }
+                                            ArtworkImage(artworkManager.albumFile(artistName, albumName), Modifier.size(76.dp), RoundedCornerShape(12.dp), "♪")
                                             Spacer(Modifier.height(5.dp)); Text(albumName, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                         }
                                     }
