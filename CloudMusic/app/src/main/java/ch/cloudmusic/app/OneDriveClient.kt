@@ -145,6 +145,14 @@ class OneDriveClient(private val context: Context) {
     }
 
 
+    suspend fun refreshStreamUrl(itemId: String): String = withContext(Dispatchers.IO) {
+        require(itemId.isNotBlank()) { "OneDrive-Datei-ID fehlt." }
+        val access = validAccessToken()
+        val item = graphGet("https://graph.microsoft.com/v1.0/me/drive/items/$itemId", access)
+        item.optString("@microsoft.graph.downloadUrl").takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("OneDrive hat keine neue Wiedergabeadresse geliefert.")
+    }
+
     private suspend fun validAccessToken(): String {
         var access = prefs.getString("access_token", null) ?: throw IllegalStateException("Bitte zuerst OneDrive verbinden.")
         if (System.currentTimeMillis() > prefs.getLong("expires_at", 0L) - 60_000) {
