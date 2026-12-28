@@ -1,6 +1,7 @@
 # Rebuild trigger for the latest Tothify Android Auto and album UI updates
 # Rebuild requested for latest Tothify library changes
 name: CloudMusic Android APK
+# Rebuild for folder offline downloads and smoother search input
 # Rebuild after fixing the missing ChevronRight import
 on:
   workflow_dispatch:
