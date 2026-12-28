@@ -7,6 +7,7 @@
 <uses-permission android:name="android.permission.WAKE_LOCK"/>
 <uses-feature android:name="android.software.car" android:required="false"/>
 <application android:name=".CloudMusicApplication" android:label="Tothify" android:icon="@drawable/ic_launcher" android:roundIcon="@drawable/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+<meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/>
 <service android:name=".PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
 <intent-filter><action android:name="androidx.media3.session.MediaLibraryService"/><action android:name="android.media.browse.MediaBrowserService"/></intent-filter>
 </service>
