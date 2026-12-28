@@ -67,3 +67,5 @@ jobs:
 # Rebuild for album-style folder pages and search tuning
 
 # Rebuild after connecting all horizontal library scroll states
+
+# Rebuild for fixed three-line folder label height
