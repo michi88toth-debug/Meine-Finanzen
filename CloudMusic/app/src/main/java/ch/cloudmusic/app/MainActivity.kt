@@ -1481,7 +1481,7 @@ fun PlayerScreen() {
                                     Text(selectedAudiobookAlbum!!.substringAfterLast("/"), color = Color.White, style = MaterialTheme.typography.titleMedium)
                                     val volumes = audiobookTracks.filter { audiobookBookKey(it) == selectedAudiobookAlbum }.map { audiobookVolumeKey(it) }.distinct().sortedBy { it.lowercase() }
                                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        items(volumes, key = { it }) { volume ->
+                                        itemsIndexed(volumes, key = { _, volume -> volume }) { _, volume ->
                                             Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { selectedAudiobookVolume = volume }, color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
                                                 Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Album, null, tint = Color(0xFF1ED760)); Spacer(Modifier.width(12.dp)); Text(volume.substringAfterLast("/"), color = Color.White) }
                                             }
