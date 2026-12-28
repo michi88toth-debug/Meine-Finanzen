@@ -304,6 +304,35 @@ class AudiobookPlaybackService : MediaLibraryService() {
     private var persistentState: PersistentPlayerState? = null
     private var urlRefreshHandler: OneDriveUrlRefreshHandler? = null
     private val handler = Handler(Looper.getMainLooper())
+    private val resumeSaveTask = object : Runnable {
+        override fun run() {
+            saveAudiobookResume()
+            handler.postDelayed(this, 1000L)
+        }
+    }
+    private fun saveAudiobookResume() {
+        val current = player?.currentMediaItem ?: return
+        val position = player?.currentPosition?.coerceAtLeast(0L) ?: return
+        if (position <= 0L || current.mediaId.isBlank()) return
+        val bookKey = current.mediaMetadata.albumTitle?.toString().orEmpty()
+        val volumeKey = current.mediaMetadata.artist?.toString().orEmpty()
+        if (bookKey.isBlank() || volumeKey.isBlank()) return
+        try {
+            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val old = JSONArray(prefs.getString("recent_books", "[]") ?: "[]")
+            val entries = mutableListOf<JSONObject>()
+            for (i in 0 until old.length()) {
+                val item = old.optJSONObject(i) ?: continue
+                if (item.optString("bookKey") != bookKey) entries.add(item)
+            }
+            entries.add(JSONObject().put("bookKey", bookKey).put("trackId", current.mediaId)
+                .put("volumeKey", volumeKey).put("positionMs", position)
+                .put("updatedAt", System.currentTimeMillis()))
+            val saved = JSONArray()
+            entries.sortedByDescending { it.optLong("updatedAt") }.take(10).forEach { saved.put(it) }
+            prefs.edit().putString("recent_books", saved.toString()).apply()
+        } catch (_: Exception) { }
+    }
     private val timerTask = Runnable {
         player?.pause()
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
@@ -320,8 +349,11 @@ class AudiobookPlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         player = p
-        persistentState = PersistentPlayerState(this, "cm_audiobook_player_state", p)
+        // Attach URL recovery before restoring a queue: restore() calls prepare(), which can
+        // immediately fail when a cached OneDrive download URL expired while the app was closed.
         urlRefreshHandler = OneDriveUrlRefreshHandler(this, p)
+        persistentState = PersistentPlayerState(this, "cm_audiobook_player_state", p)
+        handler.post(resumeSaveTask)
         session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {})
             .setId("cloudmusic_audiobook_session").build()
     }
@@ -346,6 +378,8 @@ class AudiobookPlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
     override fun onDestroy() {
         handler.removeCallbacks(timerTask)
+        handler.removeCallbacks(resumeSaveTask)
+        saveAudiobookResume()
         persistentState?.release(); persistentState = null
         urlRefreshHandler?.release(); urlRefreshHandler = null
         session?.release(); player?.release(); session = null; player = null
