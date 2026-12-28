@@ -47,24 +47,44 @@ class ArtworkManager(context: Context) {
     fun artistName(track: CloudTrack): String = artistOf(track)
     fun albumName(track: CloudTrack): String = albumOf(track)
 
-    suspend fun fillMissing(tracks: List<CloudTrack>): Result = withContext(Dispatchers.IO) {
+    suspend fun fillMissing(
+        tracks: List<CloudTrack>,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }
+    ): Result = withContext(Dispatchers.IO) {
         val groups = tracks.groupBy { artistOf(it) to albumOf(it) }
         val artists = groups.keys.map { it.first }.filter { it.isNotBlank() }.distinct()
         val albums = groups.keys.filter { it.first.isNotBlank() && it.second.isNotBlank() }.distinct()
+        val total = artists.size + albums.size
+        var completed = 0
         var artistsAdded = 0
         var albumsAdded = 0
         var skipped = 0
+        withContext(Dispatchers.Main) { onProgress(0, total) }
         for (artist in artists) {
-            val target = artistFile(artist)
-            if (target.exists() && target.length() > 0L) { skipped++; continue }
-            val imageUrl = searchArtistImage(artist)
-            if (imageUrl != null && saveSmallWebp(imageUrl, target)) artistsAdded++
+            try {
+                val target = artistFile(artist)
+                if (target.exists() && target.length() > 0L) skipped++
+                else {
+                    val imageUrl = searchArtistImage(artist)
+                    if (imageUrl != null && saveSmallWebp(imageUrl, target)) artistsAdded++
+                }
+            } finally {
+                completed++
+                withContext(Dispatchers.Main) { onProgress(completed, total) }
+            }
         }
         for ((artist, album) in albums) {
-            val target = albumFile(artist, album)
-            if (target.exists() && target.length() > 0L) { skipped++; continue }
-            val imageUrl = searchAlbumImage(artist, album)
-            if (imageUrl != null && saveSmallWebp(imageUrl, target)) albumsAdded++
+            try {
+                val target = albumFile(artist, album)
+                if (target.exists() && target.length() > 0L) skipped++
+                else {
+                    val imageUrl = searchAlbumImage(artist, album)
+                    if (imageUrl != null && saveSmallWebp(imageUrl, target)) albumsAdded++
+                }
+            } finally {
+                completed++
+                withContext(Dispatchers.Main) { onProgress(completed, total) }
+            }
         }
         Result(artistsAdded, albumsAdded, skipped)
     }
@@ -235,18 +255,28 @@ class AudiobookArtworkManager(context: Context) {
     fun bookFile(title: String, author: String): File =
         File(root, "${key(author + "|||" + title)}.webp")
 
-    suspend fun fillMissing(books: List<Book>): Result = withContext(Dispatchers.IO) {
+    suspend fun fillMissing(
+        books: List<Book>,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }
+    ): Result = withContext(Dispatchers.IO) {
+        val uniqueBooks = books.distinctBy { key(it.author + "|||" + it.title) }.filter { it.title.isNotBlank() }
+        val total = uniqueBooks.size
+        var completed = 0
         var added = 0
         var skipped = 0
-        for (book in books.distinctBy { key(it.author + "|||" + it.title) }) {
-            if (book.title.isBlank()) continue
-            val target = bookFile(book.title, book.author)
-            if (target.exists() && target.length() > 0L) {
-                skipped++
-                continue
+        withContext(Dispatchers.Main) { onProgress(0, total) }
+        for (book in uniqueBooks) {
+            try {
+                val target = bookFile(book.title, book.author)
+                if (target.exists() && target.length() > 0L) skipped++
+                else {
+                    val image = searchGoogleBooks(book) ?: searchOpenLibrary(book)
+                    if (image != null && saveSmallWebp(image, target)) added++
+                }
+            } finally {
+                completed++
+                withContext(Dispatchers.Main) { onProgress(completed, total) }
             }
-            val image = searchGoogleBooks(book) ?: searchOpenLibrary(book)
-            if (image != null && saveSmallWebp(image, target)) added++
         }
         Result(added, skipped)
     }
