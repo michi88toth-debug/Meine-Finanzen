@@ -1306,7 +1306,7 @@ fun PlayerScreen() {
                         }
                     }
                     else -> {
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f).fillMaxWidth().then(if (audiobookMode) Modifier else Modifier.verticalScroll(rememberScrollState())), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if ((!audiobookMode && busy) || (audiobookMode && audiobookBusy)) {
                                 val prefs = ctx.getSharedPreferences(if (audiobookMode) "cm_audiobook_scan" else "cm_scan", 0)
                                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2922)), shape = RoundedCornerShape(18.dp)) {
@@ -1432,36 +1432,42 @@ fun PlayerScreen() {
                                 Spacer(Modifier.height(2.dp))
                                                             } else {
                                 Text("HÖRBÜCHER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
+                                val audiobookGroups = remember(audiobookTracks) {
+                                    audiobookTracks.groupBy { audiobookBookKey(it) }
+                                }
                                 if (selectedAudiobookAlbum == null) {
-                                    val books = audiobookTracks.map { audiobookBookKey(it) }.distinct().sortedBy { it.lowercase() }
-                                    books.forEach { book ->
-                                        Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp), color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
-                                            Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                                Row(Modifier.weight(1f).clickable { selectedAudiobookAlbum = book; selectedAudiobookVolume = null }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                                    ArtworkImage(
-                                                        audiobookArtworkManager.bookFile(book.substringAfterLast("/"), audiobookAuthor(audiobookTracks.first { audiobookBookKey(it) == book })),
-                                                        Modifier.size(48.dp),
-                                                        RoundedCornerShape(8.dp),
-                                                        "♫"
-                                                    )
-                                                    Spacer(Modifier.width(12.dp))
-                                                    Text(book.substringAfterLast("/"), color = Color.White)
+                                    val books = remember(audiobookGroups) { audiobookGroups.keys.sortedBy { it.lowercase() } }
+                                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        itemsIndexed(books, key = { _, book -> book }) { _, book ->
+                                            val bookTracks = audiobookGroups[book].orEmpty()
+                                            val author = bookTracks.firstOrNull()?.let { audiobookAuthor(it) }.orEmpty()
+                                            Surface(Modifier.fillMaxWidth(), color = Color(0xFF1B241E), shape = RoundedCornerShape(16.dp)) {
+                                                Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                    Row(Modifier.weight(1f).clickable { selectedAudiobookAlbum = book; selectedAudiobookVolume = null }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                        ArtworkImage(
+                                                            audiobookArtworkManager.bookFile(book.substringAfterLast("/"), author),
+                                                            Modifier.size(48.dp),
+                                                            RoundedCornerShape(8.dp),
+                                                            "♫"
+                                                        )
+                                                        Spacer(Modifier.width(12.dp))
+                                                        Text(book.substringAfterLast("/"), color = Color.White)
+                                                    }
+                                                    val bookOfflineKey = "audiobook:" + book
+                                                    IconButton(enabled = offlineBusyKey == null, onClick = { toggleOfflineCollection(bookOfflineKey, "audiobook", book.substringAfterLast("/"), bookTracks) }) {
+                                                        if (offlineBusyKey == bookOfflineKey) {
+                                                            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF1ED760))
+                                                                Text("${offlineProgress.first}/${offlineProgress.second}", fontSize = 8.sp, color = Color.White)
+                                                            }
+                                                        } else Icon(if (offlineStorage.isSaved(bookOfflineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline, contentDescription = if (offlineStorage.isSaved(bookOfflineKey)) "Hörbuch offline entfernen" else "Hörbuch herunterladen", tint = Color(0xFF1ED760))
+                                                    }
+                                                    IconButton(onClick = { favoriteAudiobooks = if (favoriteAudiobooks.contains(book)) favoriteAudiobooks - book else favoriteAudiobooks + book; ctx.getSharedPreferences("cm_audiobooks", 0).edit().putStringSet("favorite_books", favoriteAudiobooks).apply() }) { Icon(if (favoriteAudiobooks.contains(book)) Icons.Default.Star else Icons.Default.StarBorder, "Hörbuchfavorit", tint = Color(0xFFFFD54F)) }
                                                 }
-                                                val bookOfflineKey = "audiobook:" + book
-                                                val bookTracks = audiobookTracks.filter { audiobookBookKey(it) == book }.sortedBy { it.name.lowercase() }
-                                                IconButton(enabled = offlineBusyKey == null, onClick = { toggleOfflineCollection(bookOfflineKey, "audiobook", book.substringAfterLast("/"), bookTracks) }) {
-                                                    if (offlineBusyKey == bookOfflineKey) {
-                                                        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF1ED760))
-                                                            Text("${offlineProgress.first}/${offlineProgress.second}", fontSize = 8.sp, color = Color.White)
-                                                        }
-                                                    } else Icon(if (offlineStorage.isSaved(bookOfflineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline, contentDescription = if (offlineStorage.isSaved(bookOfflineKey)) "Hörbuch offline entfernen" else "Hörbuch herunterladen", tint = Color(0xFF1ED760))
-                                                }
-                                                IconButton(onClick = { favoriteAudiobooks = if (favoriteAudiobooks.contains(book)) favoriteAudiobooks - book else favoriteAudiobooks + book; ctx.getSharedPreferences("cm_audiobooks", 0).edit().putStringSet("favorite_books", favoriteAudiobooks).apply() }) { Icon(if (favoriteAudiobooks.contains(book)) Icons.Default.Star else Icons.Default.StarBorder, "Hörbuchfavorit", tint = Color(0xFFFFD54F)) }
                                             }
                                         }
+                                        if (books.isEmpty()) item { Text("Noch keine Hörbücher – verbinde OneDrive über das Menü.", color = Color.LightGray) }
                                     }
-                                    if (books.isEmpty()) Text("Noch keine Hörbücher – verbinde OneDrive über das Menü.", color = Color.LightGray)
                                 } else if (selectedAudiobookVolume == null) {
                                     Text(selectedAudiobookAlbum!!.substringAfterLast("/"), color = Color.White, style = MaterialTheme.typography.titleMedium)
                                     val volumes = audiobookTracks.filter { audiobookBookKey(it) == selectedAudiobookAlbum }.map { audiobookVolumeKey(it) }.distinct().sortedBy { it.lowercase() }
