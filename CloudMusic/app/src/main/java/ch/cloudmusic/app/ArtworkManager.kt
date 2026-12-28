@@ -384,7 +384,16 @@ fun ArtworkImage(file: File, modifier: Modifier, shape: Shape, fallback: String)
     ) {
         value = withContext(Dispatchers.IO) {
             if (file.isFile && file.length() > 0L) {
-                BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+                try {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(file.absolutePath, bounds)
+                    var sample = 1
+                    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 224) sample *= 2
+                    val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
+                    BitmapFactory.decodeFile(file.absolutePath, options)?.asImageBitmap()
+                } catch (_: OutOfMemoryError) {
+                    null
+                }
             } else null
         }
     }
@@ -405,11 +414,14 @@ fun PlaylistArtwork(
     artworkManager: ArtworkManager,
     modifier: Modifier = Modifier
 ) {
-    val files = trackIds.mapNotNull { id -> tracks.firstOrNull { it.id == id } }
-        .distinctBy { artworkManager.albumFile(artworkManager.artistName(it), artworkManager.albumName(it)).absolutePath }
-        .map { artworkManager.albumFile(artworkManager.artistName(it), artworkManager.albumName(it)) }
-        .filter { it.exists() && it.length() > 0L }
-        .take(4)
+    val files = remember(trackIds, tracks, artworkManager) {
+        val tracksById = tracks.associateBy { it.id }
+        trackIds.mapNotNull { id -> tracksById[id] }
+            .distinctBy { artworkManager.albumFile(artworkManager.artistName(it), artworkManager.albumName(it)).absolutePath }
+            .map { artworkManager.albumFile(artworkManager.artistName(it), artworkManager.albumName(it)) }
+            .filter { it.exists() && it.length() > 0L }
+            .take(4)
+    }
 
     Surface(modifier = modifier, shape = CircleShape, color = Color(0xFF1B3028)) {
         when (files.size) {
