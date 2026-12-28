@@ -930,11 +930,9 @@ fun PlayerScreen() {
                             if (folderStack.size > 1) {
                                 Text("← Übergeordneter Ordner", modifier = Modifier.fillMaxWidth().clickable {
                                     scope.launch {
-                                        if (folderTargetAudiobook) audiobookBusy = true else busy = true
                                         folderStack = folderStack.dropLast(1)
                                         val parent = folderStack.last()
                                         folders = oneDrive.listFolders(parent.first)
-                                        if (folderTargetAudiobook) audiobookBusy = false else busy = false
                                     }
                                 }.padding(12.dp))
                             }
@@ -942,12 +940,10 @@ fun PlayerScreen() {
                         itemsIndexed(folders) { _, folder ->
                             Text("📁  ${folder.name}", modifier = Modifier.fillMaxWidth().clickable {
                                 scope.launch {
-                                    if (folderTargetAudiobook) audiobookBusy = true else if (folderTargetAudiobook) audiobookBusy = true else busy = true
                                     try {
                                         folderStack = folderStack + (folder.id to folder.name)
                                         folders = oneDrive.listFolders(folder.id)
                                     } catch (e: Exception) { status = e.message ?: "Ordner konnten nicht geladen werden." }
-                                    finally { if (folderTargetAudiobook) audiobookBusy = false else busy = false }
                                 }
                             }.padding(12.dp))
                         }
