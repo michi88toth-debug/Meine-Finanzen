@@ -68,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.documentfile.provider.DocumentFile
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
@@ -436,31 +437,58 @@ fun PlayerScreen() {
         }
     }
 
-    LaunchedEffect(controller, audiobookController, audiobookMode) {
-        while (true) {
-            val active = if (audiobookMode) audiobookController else controller
-            active?.let {
-                isPlaying = it.isPlaying
-                shuffleEnabled = it.shuffleModeEnabled
-                repeatMode = it.repeatMode
-                playerPositionMs = it.currentPosition.coerceAtLeast(0L)
-                playerDurationMs = it.duration.takeIf { duration -> duration > 0L } ?: 0L
+    // Player status is event-driven. Polling every 300 ms used to recompose the
+    // entire library screen even when the expanded player was closed.
+    DisposableEffect(controller, audiobookController, audiobookMode) {
+        val active = if (audiobookMode) audiobookController else controller
+        if (active == null) {
+            isPlaying = false
+            shuffleEnabled = false
+            repeatMode = Player.REPEAT_MODE_OFF
+            playerPositionMs = 0L
+            playerDurationMs = 0L
+            if (audiobookMode) {
+                audiobookMiniTitle = "Noch kein Hörbuch"
+                audiobookNowBookKey = null
+            }
+            onDispose { }
+        } else {
+            fun syncMetadata() {
                 if (audiobookMode) {
-                    val metadata = it.mediaMetadata
-                    audiobookMiniTitle = metadata.albumTitle?.toString()?.takeIf { title -> title.isNotBlank() }
-                        ?: metadata.title?.toString()?.takeIf { title -> title.isNotBlank() }
+                    val metadata = active.mediaMetadata
+                    audiobookMiniTitle = metadata.albumTitle?.toString()?.takeIf { it.isNotBlank() }
+                        ?: metadata.title?.toString()?.takeIf { it.isNotBlank() }
                         ?: "Noch kein Hörbuch"
-                    audiobookNowBookKey = metadata.albumTitle?.toString()?.takeIf { title -> title.isNotBlank() }
-                }
-            } ?: run {
-                playerPositionMs = 0L
-                playerDurationMs = 0L
-                if (audiobookMode) {
-                    audiobookMiniTitle = "Noch kein Hörbuch"
-                    audiobookNowBookKey = null
+                    audiobookNowBookKey = metadata.albumTitle?.toString()?.takeIf { it.isNotBlank() }
                 }
             }
-            delay(300)
+            val listener = object : Player.Listener {
+                override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+                override fun onShuffleModeEnabledChanged(shuffleModeEnabledNow: Boolean) {
+                    shuffleEnabled = shuffleModeEnabledNow
+                }
+                override fun onRepeatModeChanged(repeatModeNow: Int) { repeatMode = repeatModeNow }
+                override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { syncMetadata() }
+                override fun onPlaybackStateChanged(playbackState: Int) { syncMetadata() }
+            }
+            active.addListener(listener)
+            isPlaying = active.isPlaying
+            shuffleEnabled = active.shuffleModeEnabled
+            repeatMode = active.repeatMode
+            syncMetadata()
+            onDispose { active.removeListener(listener) }
+        }
+    }
+
+    // Position is only refreshed while the expanded player is visible. The
+    // library itself therefore stays idle between user interactions.
+    LaunchedEffect(controller, audiobookController, audiobookMode, showExpandedPlayer) {
+        if (!showExpandedPlayer) return@LaunchedEffect
+        while (true) {
+            val active = if (audiobookMode) audiobookController else controller
+            playerPositionMs = active?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            playerDurationMs = active?.duration?.takeIf { it > 0L } ?: 0L
+            delay(500)
         }
     }
 
