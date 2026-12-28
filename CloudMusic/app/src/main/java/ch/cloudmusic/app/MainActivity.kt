@@ -1072,7 +1072,92 @@ fun PlayerScreen() {
                         Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text("▣  Hörbuchplayer", color = if (audiobookMode) Color(0xFF07140B) else Color.White) }
                     }
                 }
-                if (selectedArtist != null && !audiobookMode) {
+                if (selectedMusicFolder != null && !audiobookMode) {
+                    // Open every selected music folder as its own full page, matching artist/album detail pages.
+                    val selectedPath = selectedMusicFolder!!
+                    val folderPaths = remember(cloudTracks) {
+                        cloudTracks.map { musicFolders(it).joinToString("/") }.filter { it.isNotBlank() }.distinct()
+                    }
+                    val prefix = "$selectedPath/"
+                    val childFolders = remember(folderPaths, selectedPath) {
+                        folderPaths.filter { it.startsWith(prefix) }
+                            .mapNotNull { path -> path.removePrefix(prefix).substringBefore("/").takeIf { it.isNotBlank() } }
+                            .distinct().sortedBy { it.lowercase() }
+                    }
+                    val tracksInFolder = remember(cloudTracks, selectedPath) {
+                        cloudTracks.filter { musicFolders(it).joinToString("/") == selectedPath }.sortedBy { it.name.lowercase() }
+                    }
+                    Column(Modifier.weight(1f).fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text(selectedPath.substringAfterLast("/"), color = Color(0xFF1ED760), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), maxLines = 1)
+                            TextButton(onClick = { selectedMusicFolder = selectedPath.substringBeforeLast("/", "").ifBlank { null } }) {
+                                Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF1ED760))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Zurück", color = Color(0xFF1ED760))
+                            }
+                        }
+                        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 112.dp)) {
+                            if (childFolders.isNotEmpty()) {
+                                childFolders.chunked(3).forEach { folderRow ->
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        folderRow.forEach { folder ->
+                                            Column(Modifier.weight(1f).clickable {
+                                                selectedMusicFolder = "$selectedPath/$folder"
+                                            }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                                val matchingArtist = musicIndex.artists.firstOrNull { it.equals(folder, true) }
+                                                val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
+                                                if (artistImage != null && artistImage.exists() && artistImage.length() > 0L) {
+                                                    ArtworkImage(artistImage, Modifier.size(88.dp), CircleShape, folder.take(1).uppercase())
+                                                } else {
+                                                    Surface(Modifier.size(88.dp), color = Color(0xFF1B2922), shape = CircleShape) {
+                                                        Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                                            Icon(Icons.Default.Folder, contentDescription = "Ordner $folder", tint = Color(0xFF1ED760), modifier = Modifier.size(46.dp))
+                                                        }
+                                                    }
+                                                }
+                                                Spacer(Modifier.height(7.dp))
+                                                Text(folder, color = Color.White, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                        repeat(3 - folderRow.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                }
+                            }
+                            if (tracksInFolder.isNotEmpty()) {
+                                val firstTrack = tracksInFolder.first()
+                                val artist = artistOf(firstTrack)
+                                val album = albumOf(firstTrack)
+                                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    ArtworkImage(artworkManager.albumFile(artist, album), Modifier.size(76.dp), RoundedCornerShape(12.dp), "♫")
+                                    Spacer(Modifier.width(12.dp))
+                                    Column {
+                                        Text(album, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                        Text(artist, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                                tracksInFolder.forEach { track ->
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Row(Modifier.weight(1f).clickable { playCloud(cloudTracks.indexOfFirst { it.id == track.id }) }.padding(vertical = 10.dp),
+                                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
+                                            Spacer(Modifier.width(12.dp))
+                                            Text(track.name.substringAfterLast(" · "), color = Color.White, maxLines = 2)
+                                        }
+                                        Box {
+                                            var expanded by remember(track.id) { mutableStateOf(false) }
+                                            IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, "Weitere Optionen", tint = Color.White) }
+                                            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                                DropdownMenuItem(text = { Text("Zu Playlist hinzufügen") }, onClick = { expanded = false; selectedTrackForPlaylist = track })
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if (childFolders.isEmpty()) {
+                                Text("In diesem Ordner wurden keine Titel gefunden.", color = Color.LightGray, modifier = Modifier.padding(12.dp))
+                            }
+                        }
+                    }
+                } else if (selectedArtist != null && !audiobookMode) {
                     val artist = selectedArtist!!
                     val artistTracks = musicIndex.tracksByArtist[artist].orEmpty()
                     val albums = musicIndex.albumEntries.asSequence().filter { it.first.equals(artist, true) }
