@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -219,8 +220,16 @@ class ArtworkManager(context: Context) {
 
 @Composable
 fun ArtworkImage(file: File, modifier: Modifier, shape: Shape, fallback: String) {
-    val bitmap = remember(file.absolutePath, file.lastModified()) {
-        if (file.exists()) BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() else null
+    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+        initialValue = null,
+        file.absolutePath,
+        file.lastModified()
+    ) {
+        value = withContext(Dispatchers.IO) {
+            if (file.isFile && file.length() > 0L) {
+                BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+            } else null
+        }
     }
     Surface(modifier = modifier, shape = shape, color = Color(0xFF294B36)) {
         if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, contentScale = ContentScale.Crop)
