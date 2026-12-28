@@ -202,35 +202,53 @@ class ArtworkManager(context: Context) {
     }
 
     private fun searchAlbumMetadata(artist: String, album: String): Pair<String?, String?> {
-        // Deezer's fielded search can miss valid releases for punctuation, accents,
-        // or differences in how the catalogue indexes artist/album names. Try
-        // broader searches, but still require an exact normalized title AND artist
-        // before accepting a cover so that unrelated albums are never assigned.
+        // Search with both the original folder title and a year-free variant.
+        // Some catalogues index remasters/editions differently from local folders.
+        fun withoutYear(value: String): String = value.replace(
+            Regex("""\\s*[\\(\\[\\{（【]\\s*(?:19|20)\\d{2}\\s*[\\)\\]\\}）】]"""),
+            ""
+        ).trim()
+        val cleanAlbum = withoutYear(album)
         val queries = listOf(
             "artist:\"$artist\" album:\"$album\"",
             "album:\"$album\"",
             album,
-            "$artist $album"
-        ).distinct()
+            "$artist $album",
+            "album:\"$cleanAlbum\"",
+            "$artist $cleanAlbum"
+        ).filter { it.isNotBlank() }.distinct()
+
+        var bestImage: String? = null
+        var bestDate: String? = null
+        var bestScore = 0.0
         for (query in queries) {
             val json = getJson("https://api.deezer.com/search/album?q=" + enc(query)) ?: continue
             val data = json.optJSONArray("data") ?: continue
             for (i in 0 until data.length()) {
                 val item = data.optJSONObject(i) ?: continue
-                val titleScore = matchScore(item.optString("title"), album)
+                val titleScore = matchScore(item.optString("title"), cleanAlbum)
                 val artistScore = matchScore(item.optJSONObject("artist")?.optString("name").orEmpty(), artist)
-                // Accept small catalogue spelling differences (punctuation, subtitles,
-                // alternate spacing and minor title variations), while keeping a high
-                // threshold and checking the artist to avoid unrelated covers.
-                if (titleScore >= 0.86 && artistScore >= 0.82) {
-                    val image = item.optString("cover_medium").takeIf { it.startsWith("https://") }
-                        ?: item.optString("cover_small").takeIf { it.startsWith("https://") }
-                    val date = item.optString("release_date").takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
-                    if (image != null || date != null) return image to date
+                // Keep artist verification, but tolerate common catalogue variations.
+                if (titleScore < 0.82 || artistScore < 0.76) continue
+
+                val score = titleScore * 0.7 + artistScore * 0.3
+                val image = item.optString("cover_big").takeIf { it.startsWith("https://") }
+                    ?: item.optString("cover_medium").takeIf { it.startsWith("https://") }
+                    ?: item.optString("cover_small").takeIf { it.startsWith("https://") }
+                val date = item.optString("release_date")
+                    .takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
+
+                // Metadata without artwork must never stop the search: a later
+                // matching result may contain the actual cover.
+                if (date != null && bestDate == null) bestDate = date
+                if (image != null && score > bestScore) {
+                    bestScore = score
+                    bestImage = image
+                    if (date != null) bestDate = date
                 }
             }
         }
-        return null to null
+        return bestImage to bestDate
     }
 
     private fun getJson(url: String): JSONObject? = try {
