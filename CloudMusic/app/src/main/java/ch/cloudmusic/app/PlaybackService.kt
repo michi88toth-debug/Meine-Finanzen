@@ -139,8 +139,8 @@ class PlaybackService : MediaLibraryService() {
         player = p
         persistentState = PersistentPlayerState(this, "cm_music_player_state", p)
         urlRefreshHandler = OneDriveUrlRefreshHandler(this, p)
-        session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {})
-            .setId("cloudmusic_music_session").build()
+        session = MediaLibrarySession.Builder(this, p, TothifyCarLibrary(this, audiobooks = false))
+            .setId("tothify_music_session").build()
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -354,8 +354,8 @@ class AudiobookPlaybackService : MediaLibraryService() {
         urlRefreshHandler = OneDriveUrlRefreshHandler(this, p)
         persistentState = PersistentPlayerState(this, "cm_audiobook_player_state", p)
         handler.post(resumeSaveTask)
-        session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {})
-            .setId("cloudmusic_audiobook_session").build()
+        session = MediaLibrarySession.Builder(this, p, TothifyCarLibrary(this, audiobooks = true))
+            .setId("tothify_audiobook_session").build()
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
