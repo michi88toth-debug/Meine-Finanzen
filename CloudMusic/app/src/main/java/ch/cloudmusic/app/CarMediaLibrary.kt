@@ -11,7 +11,6 @@ import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import org.json.JSONArray
 
 private data class CarTrack(val id: String, val name: String, val url: String) {
     val path: String get() = name.substringBeforeLast(" · ", name)
@@ -35,14 +34,7 @@ internal class TothifyCarLibrary(private val context: Context, private val audio
         return try {
             val file = context.getFileStreamPath(fileName)
             if (!file.exists()) return emptyList()
-            val array = JSONArray(file.readText())
-            (0 until array.length()).mapNotNull { i ->
-                val item = array.optJSONObject(i) ?: return@mapNotNull null
-                val id = item.optString("id")
-                val name = item.optString("name")
-                val url = item.optString("url")
-                if (id.isBlank() || name.isBlank() || url.isBlank()) null else CarTrack(id, name, url)
-            }
+            readTrackLibrary(context, fileName).map { CarTrack(it.id, it.name, it.streamUrl) }
         } catch (_: Exception) { emptyList() }
     }
 
