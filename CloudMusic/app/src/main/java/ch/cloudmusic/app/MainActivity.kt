@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cloud
@@ -517,6 +518,10 @@ fun PlayerScreen() {
         return if (parts.size >= 2) parts[parts.size - 2] else parts.firstOrNull() ?: "Unbekannter Interpret"
     }
     fun albumOf(track: CloudTrack): String = track.name.substringBeforeLast(" · ", "").substringAfterLast("/")
+    // Cache the artist index until the library actually changes.
+    val musicArtists = remember(cloudTracks) {
+        cloudTracks.map { artistOf(it) }.distinct().sortedBy { it.lowercase() }
+    }
     fun recordRecentArtist(artist: String) {
         recentArtists = (listOf(artist) + recentArtists.filterNot { it.equals(artist, true) }).take(20)
         val json = JSONArray().apply { recentArtists.forEach { put(it) } }
@@ -1345,10 +1350,9 @@ fun PlayerScreen() {
                                 }
                             } else if (!audiobookMode) {
                                 Text("KÜNSTLER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
-                                val artists = cloudTracks.map { artistOf(it) }.distinct().sortedBy { it.lowercase() }
-                                if (artists.isEmpty()) Text("Noch keine Künstler – verbinde OneDrive über das Menü.", color = Color.LightGray)
-                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    artists.forEach { artist ->
+                                if (musicArtists.isEmpty()) Text("Noch keine Künstler – verbinde OneDrive über das Menü.", color = Color.LightGray)
+                                LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    itemsIndexed(musicArtists, key = { _, artist -> artist }) { _, artist ->
                                         Column(Modifier.width(88.dp).clickable { selectedArtist = artist }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                             Surface(Modifier.size(76.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760), style = MaterialTheme.typography.headlineMedium) } }
                                             Spacer(Modifier.height(6.dp)); Text(artist, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
