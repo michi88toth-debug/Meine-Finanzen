@@ -293,7 +293,7 @@ class ArtworkManager(context: Context) {
     private fun artistSearchName(value: String): String {
         val compact = value.trim()
         // Preserve the canonical series name when episode metadata is appended to it.
-        val threeQuestionMarks = Regex("""(?i)^\s*die\s+drei\s+(?:fragezeichen|\?{3})\b?""")
+        val threeQuestionMarks = Regex("""(?i)^\s*die\s+drei\s+(?:fragezeichen|\?{3})(?=$|\s*[-–—|:]?\s*[\(\[]?\s*(?:folge|episode|nr\.?|nummer)\b)""")
         if (threeQuestionMarks.containsMatchIn(compact)) return "Die drei ???"
         return compact
             .replace(Regex("""(?i)\s*[-–—|:]?\s*(?:folge|episode|nr\.?|nummer)\s*#?\s*\d+.*$"""), "")
