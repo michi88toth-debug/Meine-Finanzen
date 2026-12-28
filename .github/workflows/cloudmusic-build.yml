@@ -61,3 +61,5 @@ jobs:
           name: CloudMusic-debug-apk
           path: CloudMusic/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+# Trigger fixed three-line carousel label layout build
