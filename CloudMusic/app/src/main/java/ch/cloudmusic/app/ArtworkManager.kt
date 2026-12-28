@@ -205,7 +205,7 @@ class ArtworkManager(context: Context) {
         // Search with both the original folder title and a year-free variant.
         // Some catalogues index remasters/editions differently from local folders.
         fun withoutYear(value: String): String = value.replace(
-            Regex("""\\s*[\\(\\[\\{（【]\\s*(?:19|20)\\d{2}\\s*[\\)\\]\\}）】]"""),
+            Regex("""\s*[\(\[\{（【]\s*(?:19|20)\d{2}\s*[\)\]\}）】]"""),
             ""
         ).trim()
         val cleanAlbum = withoutYear(album)
