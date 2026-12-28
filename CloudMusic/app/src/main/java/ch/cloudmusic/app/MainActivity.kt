@@ -518,18 +518,31 @@ fun PlayerScreen() {
         return if (parts.size >= 2) parts[parts.size - 2] else parts.firstOrNull() ?: "Unbekannter Interpret"
     }
     fun albumOf(track: CloudTrack): String = track.name.substringBeforeLast(" · ", "").substringAfterLast("/")
-    // Build the artist index away from the UI thread. Large libraries used to
-    // freeze the first recomposition immediately after the database was loaded.
-    var musicArtists by remember { mutableStateOf(emptyList<String>()) }
+    // Build reusable library indexes away from the UI thread. The home screen
+    // and playlist artwork must not repeatedly scan the complete library.
+    data class MusicIndex(
+        val artists: List<String> = emptyList(),
+        val tracksById: Map<String, CloudTrack> = emptyMap(),
+        val tracksByArtist: Map<String, List<CloudTrack>> = emptyMap(),
+        val albumEntries: List<Pair<String, String>> = emptyList()
+    )
+    var musicIndex by remember { mutableStateOf(MusicIndex()) }
     LaunchedEffect(cloudTracks) {
         val snapshot = cloudTracks
-        musicArtists = withContext(Dispatchers.Default) {
-            snapshot.asSequence()
-                .map { artistOf(it) }
-                .distinct()
-                .sortedBy { it.lowercase() }
-                .toList()
+        val built = withContext(Dispatchers.Default) {
+            val byArtist = snapshot.groupBy { artistOf(it) }
+            val albumPairs = byArtist.flatMap { (artist, tracks) ->
+                tracks.asSequence().map { albumOf(it) }.filter { it.isNotBlank() }
+                    .distinct().map { artist to it }.toList()
+            }.sortedBy { it.second.lowercase() }
+            MusicIndex(
+                artists = byArtist.keys.sortedBy { it.lowercase() },
+                tracksById = snapshot.associateBy { it.id },
+                tracksByArtist = byArtist,
+                albumEntries = albumPairs
+            )
         }
+        musicIndex = built
     }
     fun recordRecentArtist(artist: String) {
         recentArtists = (listOf(artist) + recentArtists.filterNot { it.equals(artist, true) }).take(20)
@@ -556,7 +569,7 @@ fun PlayerScreen() {
     }
     fun playPlaylistTrack(playlistName: String, selectedTrackId: String) {
         singleTrackDisplay = false
-        val tracks = playlists[playlistName].orEmpty().mapNotNull { id -> cloudTracks.firstOrNull { it.id == id } }
+        val tracks = playlists[playlistName].orEmpty().mapNotNull { musicIndex.tracksById[it] }
         if (tracks.isEmpty()) { status = "Diese Playlist enthält keine verfügbaren Titel."; return }
         val start = tracks.indexOfFirst { it.id == selectedTrackId }.coerceAtLeast(0)
         val player = controller ?: run { status = "Player startet noch."; return }
@@ -1219,7 +1232,7 @@ fun PlayerScreen() {
                                         }
                                     } else when (searchType) {
                                         "Künstler" -> {
-                                            val results = cloudTracks.map { artistOf(it) }.distinct().filter { it.contains(searchQuery, true) }.sortedBy { it.lowercase() }
+                                            val results = musicIndex.artists.filter { it.contains(searchQuery, true) }
                                             itemsIndexed(results) { _, artist ->
                                                 Row(Modifier.fillMaxWidth().clickable { selectedArtist = artist; selectedArtistAlbum = null }.padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                                     Surface(Modifier.size(44.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760)) } }
@@ -1228,7 +1241,7 @@ fun PlayerScreen() {
                                             }
                                         }
                                         "Album" -> {
-                                            val results = cloudTracks.filter { albumOf(it).contains(searchQuery, true) }.groupBy { artistOf(it) to albumOf(it) }.toList().sortedBy { it.first.second.lowercase() }
+                                            val results = musicIndex.albumEntries.filter { it.second.contains(searchQuery, true) }.groupBy { it.first to it.second }.toList()
                                             itemsIndexed(results) { _, entry ->
                                                 val artist = entry.first.first; val album = entry.first.second
                                                 Row(Modifier.fillMaxWidth().clickable { selectedArtist = artist; selectedArtistAlbum = album }.padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -1315,7 +1328,7 @@ fun PlayerScreen() {
                                     Spacer(Modifier.width(10.dp))
                                     Text(playlist, color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                                     val playlistOfflineKey = "music_playlist:" + playlist
-                                    val playlistTracks = playlists[playlist].orEmpty().mapNotNull { id -> cloudTracks.firstOrNull { it.id == id } }
+                                    val playlistTracks = playlists[playlist].orEmpty().mapNotNull { musicIndex.tracksById[it] }
                                     IconButton(enabled = offlineBusyKey == null, onClick = { toggleOfflineCollection(playlistOfflineKey, "music_playlist", playlist, playlistTracks) }) {
                                         if (offlineBusyKey == playlistOfflineKey) {
                                             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
@@ -1343,7 +1356,7 @@ fun PlayerScreen() {
                                 }
                                 if (ids.isEmpty()) Text("Diese Playlist ist noch leer.", color = Color.LightGray)
                                 ids.forEachIndexed { index, trackId ->
-                                    val track = cloudTracks.firstOrNull { it.id == trackId }
+                                    val track = musicIndex.tracksById[trackId]
                                     if (track != null) {
                                         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f).clickable { if (!playlistEditMode) playPlaylistTrack(playlist, track.id) }.padding(10.dp)) {
@@ -1359,9 +1372,9 @@ fun PlayerScreen() {
                                 }
                             } else if (!audiobookMode) {
                                 Text("KÜNSTLER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
-                                if (musicArtists.isEmpty()) Text("Noch keine Künstler – verbinde OneDrive über das Menü.", color = Color.LightGray)
+                                if (musicIndex.artists.isEmpty()) Text("Noch keine Künstler – verbinde OneDrive über das Menü.", color = Color.LightGray)
                                 LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    itemsIndexed(musicArtists, key = { _, artist -> artist }) { _, artist ->
+                                    itemsIndexed(musicIndex.artists, key = { _, artist -> artist }) { _, artist ->
                                         Column(Modifier.width(88.dp).clickable { selectedArtist = artist }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                             Surface(Modifier.size(76.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760), style = MaterialTheme.typography.headlineMedium) } }
                                             Spacer(Modifier.height(6.dp)); Text(artist, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
