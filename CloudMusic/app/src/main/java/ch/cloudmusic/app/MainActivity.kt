@@ -513,31 +513,38 @@ fun PlayerScreen() {
         if (group.isEmpty()) return
         val start = group.indexOfFirst { it.id == selectedTrackId }.coerceAtLeast(0)
         audiobookController?.let { p ->
-            val media = group.map { item -> MediaItem.Builder().setMediaId(item.id).setUri(offlineUri(item)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).setAlbumTitle(volumeKey.substringAfterLast("/")).build()).build() }
+            val media = group.map { item -> MediaItem.Builder().setMediaId(item.id).setUri(offlineUri(item)).setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · ")).setArtist(volumeKey).setAlbumTitle(bookKey).build()).build() }
             stopOtherPlayer(true); p.setMediaItems(media, start, positionMs.coerceAtLeast(0L)); p.prepare(); p.play()
         }
     }
     fun resumeAudiobook(bookKey: String) {
-        val saved = audiobookRecent.firstOrNull { it.bookKey == bookKey } ?: return
-        if (audiobookTracks.none { it.id == saved.trackId }) { selectedAudiobookAlbum = bookKey; selectedAudiobookVolume = null; homeTab = 2; return }
+        val prefs = ctx.getSharedPreferences("cm_audiobooks", 0)
+        val latest = runCatching {
+            val array = JSONArray(prefs.getString("recent_books", "[]") ?: "[]")
+            (0 until array.length()).map { i ->
+                array.getJSONObject(i).let { AudiobookResume(it.getString("bookKey"), it.getString("trackId"), it.getString("volumeKey"), it.optLong("positionMs"), it.optLong("updatedAt")) }
+            }.sortedByDescending { it.updatedAt }
+        }.getOrDefault(audiobookRecent)
+        audiobookRecent = latest
+        val saved = latest.firstOrNull { it.bookKey == bookKey } ?: return
+        if (audiobookTracks.none { it.id == saved.trackId }) {
+            status = "Das Hörbuch ist noch nicht vollständig geladen. Bitte kurz warten und erneut auf Fortsetzen tippen."
+            return
+        }
+        if (audiobookController == null) {
+            status = "Hörbuchplayer verbindet sich noch. Bitte gleich erneut auf Fortsetzen tippen."
+            return
+        }
         playAudiobookVolume(saved.bookKey, saved.volumeKey, saved.trackId, saved.positionMs)
+        status = "Setze «${saved.bookKey.substringAfterLast("/")}» an der gespeicherten Stelle fort."
     }
 
     LaunchedEffect(audiobookController, audiobookTracks) {
-        val player = audiobookController ?: return@LaunchedEffect
-        while (true) {
-            val mediaId = player.currentMediaItem?.mediaId
-            val track = audiobookTracks.firstOrNull { it.id == mediaId }
-            if (track != null && player.currentPosition > 0L) {
-                val bookKey = audiobookBookKey(track)
-                val volumeKey = audiobookVolumeKey(track)
-                val updated = AudiobookResume(bookKey, track.id, volumeKey, player.currentPosition, System.currentTimeMillis())
-                audiobookRecent = (listOf(updated) + audiobookRecent.filterNot { it.bookKey == bookKey }).take(10)
-                val json = JSONArray()
-                audiobookRecent.forEach { item -> json.put(org.json.JSONObject().put("bookKey", item.bookKey).put("trackId", item.trackId).put("volumeKey", item.volumeKey).put("positionMs", item.positionMs).put("updatedAt", item.updatedAt)) }
-                ctx.getSharedPreferences("cm_audiobooks", 0).edit().putString("recent_books", json.toString()).apply()
-            }
-            delay(2000)
+        runCatching {
+            val array = JSONArray(ctx.getSharedPreferences("cm_audiobooks", 0).getString("recent_books", "[]") ?: "[]")
+            audiobookRecent = (0 until array.length()).map { i ->
+                array.getJSONObject(i).let { AudiobookResume(it.getString("bookKey"), it.getString("trackId"), it.getString("volumeKey"), it.optLong("positionMs"), it.optLong("updatedAt")) }
+            }.sortedByDescending { it.updatedAt }.take(10)
         }
     }
 
