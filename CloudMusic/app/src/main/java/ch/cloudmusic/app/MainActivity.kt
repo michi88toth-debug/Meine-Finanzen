@@ -108,7 +108,9 @@ fun PlayerScreen() {
     val artworkManager = remember { ArtworkManager(ctx) }
     val audiobookArtworkManager = remember { AudiobookArtworkManager(ctx) }
     var artworkBusy by remember { mutableStateOf(false) }
+    var artworkProgress by remember { mutableStateOf(0 to 0) }
     var audiobookArtworkBusy by remember { mutableStateOf(false) }
+    var audiobookArtworkProgress by remember { mutableStateOf(0 to 0) }
     var offlineCollections by remember { mutableStateOf(offlineStorage.collections()) }
     var offlineBusyKey by remember { mutableStateOf<String?>(null) }
     var offlineProgress by remember { mutableStateOf(0 to 0) }
@@ -952,7 +954,7 @@ fun PlayerScreen() {
                                             status = "Suche fehlende Hörbuchcover in öffentlichen Buchkatalogen …"
                                             try {
                                                 val books = audiobookTracks.map { AudiobookArtworkManager.Book(audiobookBookKey(it).substringAfterLast("/"), audiobookAuthor(it)) }
-                                                val result = audiobookArtworkManager.fillMissing(books)
+                                                val result = audiobookArtworkManager.fillMissing(books) { done, total -> audiobookArtworkProgress = done to total }
                                                 status = "Hörbuchcover ergänzt: ${result.added}. Bereits vorhanden: ${result.skipped}. Nicht gefundene Titel bleiben ohne Bild."
                                             } catch (e: Exception) {
                                                 status = "Hörbuchcover konnten nicht vollständig ergänzt werden: ${e.message ?: "Unbekannter Fehler"}"
@@ -967,7 +969,7 @@ fun PlayerScreen() {
                                         artworkBusy = true
                                         status = "Suche fehlende Künstlerbilder und Album-Cover …"
                                         try {
-                                            val result = artworkManager.fillMissing(cloudTracks)
+                                            val result = artworkManager.fillMissing(cloudTracks) { done, total -> artworkProgress = done to total }
                                             status = "Bilder ergänzt: ${result.artistsAdded} Künstlerbilder, ${result.albumsAdded} Album-Cover. Bereits vorhanden: ${result.skipped}."
                                         } catch (e: Exception) {
                                             status = "Bilder konnten nicht vollständig ergänzt werden: ${e.message ?: "Unbekannter Fehler"}"
@@ -1238,6 +1240,34 @@ fun PlayerScreen() {
                                         Text("OneDrive-Scan läuft …", color = Color.White)
                                         LinearProgressIndicator(Modifier.fillMaxWidth(), color = Color(0xFF1ED760))
                                         Text(prefs.getInt("count", 0).toString() + " Titel gefunden", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                            if (artworkBusy && !audiobookMode) {
+                                val (done, total) = artworkProgress
+                                val percent = if (total > 0) (done * 100 / total) else 0
+                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2922)), shape = RoundedCornerShape(18.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("Künstlerbilder und Album-Cover", color = Color.White)
+                                            Text("$percent%", color = Color(0xFF1ED760), fontWeight = FontWeight.Bold)
+                                        }
+                                        LinearProgressIndicator(progress = if (total > 0) done.toFloat() / total else 0f, modifier = Modifier.fillMaxWidth(), color = Color(0xFF1ED760))
+                                        Text("$done von $total Bildern/Covern geprüft", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                            if (audiobookArtworkBusy && audiobookMode) {
+                                val (done, total) = audiobookArtworkProgress
+                                val percent = if (total > 0) (done * 100 / total) else 0
+                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2922)), shape = RoundedCornerShape(18.dp)) {
+                                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("Hörbuchcover", color = Color.White)
+                                            Text("$percent%", color = Color(0xFF1ED760), fontWeight = FontWeight.Bold)
+                                        }
+                                        LinearProgressIndicator(progress = if (total > 0) done.toFloat() / total else 0f, modifier = Modifier.fillMaxWidth(), color = Color(0xFF1ED760))
+                                        Text("$done von $total Covern geprüft", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
