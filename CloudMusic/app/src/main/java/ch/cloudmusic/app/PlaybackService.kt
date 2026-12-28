@@ -15,6 +15,7 @@ import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -26,9 +27,45 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
+
+private class OneDriveUrlRefreshHandler(context: android.content.Context, private val player: ExoPlayer) {
+    private val appContext = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val failedUrls = mutableMapOf<String, String>()
+    private val listener = object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+            val item = player.currentMediaItem ?: return
+            val itemId = item.mediaId.takeIf { it.isNotBlank() } ?: return
+            val oldUrl = item.localConfiguration?.uri?.toString() ?: return
+            if (failedUrls[itemId] == oldUrl) return
+            failedUrls[itemId] = oldUrl
+            val index = player.currentMediaItemIndex
+            val position = player.currentPosition.coerceAtLeast(0L)
+            val wasPlaying = player.playWhenReady
+            scope.launch {
+                try {
+                    val freshUrl = withContext(Dispatchers.IO) {
+                        OneDriveClient(appContext).refreshStreamUrl(itemId)
+                    }
+                    if (player.currentMediaItem?.mediaId != itemId || player.currentMediaItemIndex != index) return@launch
+                    val refreshedItem = item.buildUpon().setUri(Uri.parse(freshUrl)).build()
+                    player.replaceMediaItem(index, refreshedItem)
+                    player.seekTo(index, position)
+                    player.prepare()
+                    if (wasPlaying) player.play() else player.pause()
+                } catch (_: Exception) {
+                    // Keep the saved queue and position intact; playback can be retried manually.
+                }
+            }
+        }
+    }
+    init { player.addListener(listener) }
+    fun release() { player.removeListener(listener); scope.cancel() }
+}
 
 private class PersistentPlayerState(context: android.content.Context, prefsName: String, private val player: ExoPlayer) {
     private val prefs = context.getSharedPreferences(prefsName, android.content.Context.MODE_PRIVATE)
@@ -83,6 +120,7 @@ class PlaybackService : MediaLibraryService() {
     private var player: ExoPlayer? = null
     private var session: MediaLibrarySession? = null
     private var persistentState: PersistentPlayerState? = null
+    private var urlRefreshHandler: OneDriveUrlRefreshHandler? = null
     private val timerHandler = Handler(Looper.getMainLooper())
     private val timerTask = Runnable {
         player?.pause()
@@ -100,6 +138,7 @@ class PlaybackService : MediaLibraryService() {
             .build()
         player = p
         persistentState = PersistentPlayerState(this, "cm_music_player_state", p)
+        urlRefreshHandler = OneDriveUrlRefreshHandler(this, p)
         session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {})
             .setId("cloudmusic_music_session").build()
     }
@@ -125,6 +164,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         timerHandler.removeCallbacks(timerTask)
         persistentState?.release(); persistentState = null
+        urlRefreshHandler?.release(); urlRefreshHandler = null
         session?.release(); player?.release(); session = null; player = null
         super.onDestroy()
     }
@@ -262,6 +302,7 @@ class AudiobookPlaybackService : MediaLibraryService() {
     private var player: ExoPlayer? = null
     private var session: MediaLibrarySession? = null
     private var persistentState: PersistentPlayerState? = null
+    private var urlRefreshHandler: OneDriveUrlRefreshHandler? = null
     private val handler = Handler(Looper.getMainLooper())
     private val timerTask = Runnable {
         player?.pause()
@@ -280,6 +321,7 @@ class AudiobookPlaybackService : MediaLibraryService() {
             .build()
         player = p
         persistentState = PersistentPlayerState(this, "cm_audiobook_player_state", p)
+        urlRefreshHandler = OneDriveUrlRefreshHandler(this, p)
         session = MediaLibrarySession.Builder(this, p, object : MediaLibrarySession.Callback {})
             .setId("cloudmusic_audiobook_session").build()
     }
@@ -305,6 +347,7 @@ class AudiobookPlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         handler.removeCallbacks(timerTask)
         persistentState?.release(); persistentState = null
+        urlRefreshHandler?.release(); urlRefreshHandler = null
         session?.release(); player?.release(); session = null; player = null
         super.onDestroy()
     }
