@@ -242,11 +242,15 @@ class ArtworkManager(context: Context) {
         }
     } catch (_: Exception) { false }
 
+    private fun musicFolders(track: CloudTrack): List<String> =
+        track.name.substringBeforeLast(" · ", "").split("/").filter { it.isNotBlank() }
+            .dropWhile { it.equals("Sound", true) }
+
     private fun artistOf(track: CloudTrack): String {
-        val folders = track.name.substringBeforeLast(" · ", "").split("/")
+        val folders = musicFolders(track)
         return if (folders.size >= 2) folders[folders.size - 2] else folders.firstOrNull().orEmpty()
     }
-    private fun albumOf(track: CloudTrack): String = track.name.substringBeforeLast(" · ", "").substringAfterLast("/")
+    private fun albumOf(track: CloudTrack): String = musicFolders(track).lastOrNull().orEmpty()
     private fun key(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.trim().lowercase().toByteArray()).take(12).joinToString("") { "%02x".format(it) }
     private fun normal(value: String): String = value.trim().lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
