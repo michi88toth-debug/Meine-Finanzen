@@ -1132,7 +1132,6 @@ fun PlayerScreen() {
                                     } else Icon(if (offlineStorage.isSaved(offlineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline, contentDescription = if (offlineStorage.isSaved(offlineKey)) "Album offline entfernen" else "Album herunterladen", tint = Color(0xFF1ED760))
                                 }
                             }
-                                }
                                 LazyColumn(Modifier.weight(1f)) {
                                 itemsIndexed(tracks) { _, track ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
