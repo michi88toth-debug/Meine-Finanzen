@@ -1576,7 +1576,7 @@ fun PlayerScreen() {
                                                 }
                                                 Spacer(Modifier.height(8.dp))
                                                 Text(folder, color = Color.White, maxLines = 3, minLines = 2,
-                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    style = MaterialTheme.typography.bodySmall,
                                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                             }
                                         }
