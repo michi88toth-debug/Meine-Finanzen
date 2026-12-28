@@ -60,6 +60,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.Image
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.documentfile.provider.DocumentFile
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -892,7 +894,7 @@ fun PlayerScreen() {
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Column {
-                        Text("CloudMusic", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF1ED760))
+                        Text("Tothify", style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp), color = Color(0xFF17F96D))
                         Text(if (audiobookMode) "Deine Hörbücher. Deine Cloud." else "Deine Musik. Deine Cloud.", color = Color.LightGray)
                     }
                     Box {
@@ -1529,11 +1531,11 @@ fun CrashReportScreen(crashText: String) {
             modifier = Modifier.fillMaxSize().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("CloudMusic – Absturzdiagnose", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+            Text("Tothify – Absturzdiagnose", style = MaterialTheme.typography.headlineSmall, color = Color.White)
             Text("Der letzte App-Start ist abgestürzt. Kopiere bitte diesen Fehlertext und sende ihn hier im Chat.", color = Color.LightGray)
             Button(onClick = {
                 val clipboard = ctx.getSystemService(android.content.ClipboardManager::class.java)
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CloudMusic Absturzdiagnose", crashText))
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Tothify Absturzdiagnose", crashText))
                 android.widget.Toast.makeText(ctx, "Fehlertext kopiert", android.widget.Toast.LENGTH_SHORT).show()
             }, modifier = Modifier.fillMaxWidth()) {
                 Text("Fehlertext kopieren")
