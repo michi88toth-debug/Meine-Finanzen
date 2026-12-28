@@ -148,13 +148,24 @@ class ArtworkManager(context: Context) {
     }
 
     private fun searchArtistImage(name: String): String? {
-        // First choice: exact artist match on Deezer.
-        val deezer = getJson("https://api.deezer.com/search/artist?q=" + enc(name))
-        val data = deezer?.optJSONArray("data")
-        if (data != null) {
+        // Known catalogue aliases plus the original folder name. This handles
+        // names such as "Die drei Fragezeichen", which catalogues often index as
+        // "Die drei ???", without accepting arbitrary similar artists.
+        val aliases = when (normal(name)) {
+            "diedreifragezeichen", "diedreifragezeichen" -> listOf("Die drei ???", "The Three Investigators")
+            else -> emptyList()
+        }
+        val candidates = (listOf(name) + aliases).distinctBy { normal(it) }
+
+        // Deezer: try each known spelling and accept only an exact normalized
+        // match against one of the requested names.
+        for (candidate in candidates) {
+            val deezer = getJson("https://api.deezer.com/search/artist?q=" + enc(candidate))
+            val data = deezer?.optJSONArray("data") ?: continue
             for (i in 0 until data.length()) {
                 val item = data.optJSONObject(i) ?: continue
-                if (normal(item.optString("name")) == normal(name)) {
+                val foundName = normal(item.optString("name"))
+                if (candidates.any { normal(it) == foundName }) {
                     val image = item.optString("picture_medium").takeIf { it.startsWith("https://") }
                         ?: item.optString("picture_small").takeIf { it.startsWith("https://") }
                     if (image != null) return image
@@ -162,26 +173,30 @@ class ArtworkManager(context: Context) {
             }
         }
 
-        // Fallback: Wikipedia page image for artists not listed by Deezer.
-        // Require an exact page-title match to avoid assigning another artist's photo.
-        val search = getJson(
-            "https://en.wikipedia.org/w/api.php?action=query&list=search&srnamespace=0&srsearch=" +
-                enc(name) + "&srlimit=8&format=json"
-        ) ?: return null
-        val results = search.optJSONObject("query")?.optJSONArray("search") ?: return null
-        val exactTitle = (0 until results.length()).asSequence()
-            .mapNotNull { results.optJSONObject(it)?.optString("title") }
-            .firstOrNull { normal(it) == normal(name) } ?: return null
-        val page = getJson(
-            "https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&piprop=thumbnail&pithumbsize=256&titles=" +
-                enc(exactTitle) + "&format=json"
-        ) ?: return null
-        val pages = page.optJSONObject("query")?.optJSONObject("pages") ?: return null
-        val iterator = pages.keys()
-        while (iterator.hasNext()) {
-            val item = pages.optJSONObject(iterator.next()) ?: continue
-            val image = item.optJSONObject("thumbnail")?.optString("source").orEmpty()
-            if (image.startsWith("https://")) return image
+        // Search German Wikipedia first, then English. Only exact title/alias
+        // matches are accepted, preventing a vaguely similar result being used.
+        for (wiki in listOf("https://de.wikipedia.org", "https://en.wikipedia.org")) {
+            for (candidate in candidates) {
+                val search = getJson(
+                    "$wiki/w/api.php?action=query&list=search&srnamespace=0&srsearch=" +
+                        enc(candidate) + "&srlimit=8&format=json"
+                ) ?: continue
+                val results = search.optJSONObject("query")?.optJSONArray("search") ?: continue
+                val exactTitle = (0 until results.length()).asSequence()
+                    .mapNotNull { results.optJSONObject(it)?.optString("title") }
+                    .firstOrNull { title -> candidates.any { normal(it) == normal(title) } } ?: continue
+                val page = getJson(
+                    "$wiki/w/api.php?action=query&prop=pageimages&piprop=thumbnail&pithumbsize=256&titles=" +
+                        enc(exactTitle) + "&format=json"
+                ) ?: continue
+                val pages = page.optJSONObject("query")?.optJSONObject("pages") ?: continue
+                val iterator = pages.keys()
+                while (iterator.hasNext()) {
+                    val item = pages.optJSONObject(iterator.next()) ?: continue
+                    val image = item.optJSONObject("thumbnail")?.optString("source").orEmpty()
+                    if (image.startsWith("https://")) return image
+                }
+            }
         }
         return null
     }
