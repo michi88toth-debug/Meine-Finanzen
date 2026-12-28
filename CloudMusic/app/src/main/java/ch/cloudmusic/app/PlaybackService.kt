@@ -227,6 +227,14 @@ class LibraryScanService : Service() {
                         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, makeNotification(count.toString() + " Titel gefunden …"))
                     }
                 }
+                // Never replace a working library with an empty result caused by selecting
+                // the wrong OneDrive folder or by a temporary listing problem.
+                if (tracks.isEmpty()) {
+                    val kind = if (isAudiobook) "Hörbuch" else "Musik"
+                    throw IllegalStateException(
+                        "Keine $kind-Dateien im ausgewählten Ordner gefunden. Die bisherige Bibliothek bleibt erhalten. Bitte den richtigen übergeordneten Ordner auswählen."
+                    )
+                }
                 // Write the JSON array incrementally. JSONArray.toString() creates a second,
                 // potentially enormous copy of the complete library in memory and can crash
                 // Android with OutOfMemoryError on large OneDrive folders.
