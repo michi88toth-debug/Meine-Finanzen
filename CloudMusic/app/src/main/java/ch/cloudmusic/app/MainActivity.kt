@@ -1098,29 +1098,36 @@ fun PlayerScreen() {
                         }
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 112.dp)) {
                             if (childFolders.isNotEmpty()) {
-                                childFolders.chunked(3).forEach { folderRow ->
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        folderRow.forEach { folder ->
-                                            Column(Modifier.weight(1f).clickable {
-                                                selectedMusicFolder = "$selectedPath/$folder"
-                                            }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                                val matchingArtist = musicIndex.artists.firstOrNull { it.equals(folder, true) }
-                                                val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
-                                                if (artistImage != null && artistImage.exists() && artistImage.length() > 0L) {
-                                                    ArtworkImage(artistImage, Modifier.size(88.dp), CircleShape, folder.take(1).uppercase())
-                                                } else {
-                                                    Surface(Modifier.size(88.dp), color = Color(0xFF1B2922), shape = CircleShape) {
-                                                        Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                                            Icon(Icons.Default.Folder, contentDescription = "Ordner $folder", tint = Color(0xFF1ED760), modifier = Modifier.size(46.dp))
-                                                        }
-                                                    }
+                                childFolders.forEach { folder ->
+                                    Row(
+                                        Modifier.fillMaxWidth()
+                                            .clickable { selectedMusicFolder = "$selectedPath/$folder" }
+                                            .padding(horizontal = 4.dp, vertical = 9.dp),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                    ) {
+                                        val matchingArtist = musicIndex.artists.firstOrNull { it.equals(folder, true) }
+                                        val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
+                                        if (artistImage != null && artistImage.exists() && artistImage.length() > 0L) {
+                                            ArtworkImage(artistImage, Modifier.size(68.dp), CircleShape, folder.take(1).uppercase())
+                                        } else {
+                                            Surface(Modifier.size(68.dp), color = Color(0xFF1B2922), shape = CircleShape) {
+                                                Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                                    Icon(Icons.Default.Folder, contentDescription = "Ordner $folder", tint = Color(0xFF1ED760), modifier = Modifier.size(38.dp))
                                                 }
-                                                Spacer(Modifier.height(7.dp))
-                                                Text(folder, color = Color.White, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall)
                                             }
                                         }
-                                        repeat(3 - folderRow.size) { Spacer(Modifier.weight(1f)) }
+                                        Spacer(Modifier.width(16.dp))
+                                        Text(
+                                            folder,
+                                            color = Color.White,
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 3,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        )
+                                        Icon(Icons.Default.ChevronRight, contentDescription = "Ordner öffnen", tint = Color.LightGray)
                                     }
+                                    Divider(color = Color(0xFF26352B), thickness = 0.7.dp)
                                 }
                             }
                             if (tracksInFolder.isNotEmpty()) {
@@ -1141,7 +1148,7 @@ fun PlayerScreen() {
                                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                             Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
                                             Spacer(Modifier.width(12.dp))
-                                            Text(track.name.substringAfterLast(" · "), color = Color.White, maxLines = 2)
+                                            Text(track.name.substringAfterLast(" · "), color = Color.White, maxLines = 3, style = MaterialTheme.typography.bodyLarge, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                         }
                                         Box {
                                             var expanded by remember(track.id) { mutableStateOf(false) }
