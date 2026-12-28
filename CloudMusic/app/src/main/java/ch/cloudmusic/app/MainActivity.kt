@@ -96,6 +96,7 @@ fun PlayerScreen() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val oneDrive = remember { OneDriveClient(ctx) }
+    var status by remember { mutableStateOf("Verbinde OneDrive oder öffne einzelne Musikdateien.") }
     val offlineStorage = remember { OfflineStorage(ctx) }
     var offlineCollections by remember { mutableStateOf(offlineStorage.collections()) }
     var offlineBusyKey by remember { mutableStateOf<String?>(null) }
@@ -125,7 +126,6 @@ fun PlayerScreen() {
     var folders by remember { mutableStateOf(listOf<OneDriveClient.CloudFolder>()) }
     var folderDialog by remember { mutableStateOf(false) }
     var folderStack by remember { mutableStateOf(listOf<Pair<String?, String>>()) }
-    var status by remember { mutableStateOf("Verbinde OneDrive oder öffne einzelne Musikdateien.") }
     var current by remember { mutableStateOf("Noch kein Song ausgewählt") }
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var busy by remember { mutableStateOf(false) }
