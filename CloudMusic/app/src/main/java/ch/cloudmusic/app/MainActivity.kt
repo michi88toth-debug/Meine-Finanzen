@@ -10,6 +10,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
@@ -95,6 +97,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PlayerScreen() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -199,6 +202,42 @@ fun PlayerScreen() {
     var playlistEditMode by remember { mutableStateOf(false) }
     var draftPlaylistIds by remember { mutableStateOf(listOf<String>()) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var recentArtistToRemove by remember { mutableStateOf<String?>(null) }
+    var recentBookToRemove by remember { mutableStateOf<String?>(null) }
+
+    if (recentArtistToRemove != null) {
+        val artist = recentArtistToRemove!!
+        AlertDialog(
+            onDismissRequest = { recentArtistToRemove = null },
+            title = { Text("Künstler entfernen?") },
+            text = { Text("«$artist» aus «Zuletzt gehörte Künstler» entfernen?") },
+            confirmButton = { TextButton(onClick = {
+                recentArtists = recentArtists.filterNot { it.equals(artist, true) }
+                ctx.getSharedPreferences("cm_settings", 0).edit().putString("recent_artists", JSONArray().apply { recentArtists.forEach { put(it) } }.toString()).apply()
+                recentArtistToRemove = null
+            }) { Text("Entfernen") } },
+            dismissButton = { TextButton(onClick = { recentArtistToRemove = null }) { Text("Abbrechen") } }
+        )
+    }
+    if (recentBookToRemove != null) {
+        val bookKey = recentBookToRemove!!
+        AlertDialog(
+            onDismissRequest = { recentBookToRemove = null },
+            title = { Text("Hörbuch entfernen?") },
+            text = { Text("«${bookKey.substringAfterLast("/")}» aus «Fortsetzen» entfernen?") },
+            confirmButton = { TextButton(onClick = {
+                val prefs = ctx.getSharedPreferences("cm_audiobooks", 0)
+                val remaining = runCatching {
+                    val array = JSONArray(prefs.getString("recent_books", "[]") ?: "[]")
+                    JSONArray().apply { for (i in 0 until array.length()) { val item = array.getJSONObject(i); if (item.optString("bookKey") != bookKey) put(item) } }
+                }.getOrDefault(JSONArray())
+                prefs.edit().putString("recent_books", remaining.toString()).apply()
+                audiobookRecent = audiobookRecent.filterNot { it.bookKey == bookKey }
+                recentBookToRemove = null
+            }) { Text("Entfernen") } },
+            dismissButton = { TextButton(onClick = { recentBookToRemove = null }) { Text("Abbrechen") } }
+        )
+    }
 
     BackHandler(enabled = showExpandedPlayer || selectedArtist != null || activePlaylist != null || selectedAudiobookAlbum != null || selectedAudiobookVolume != null || homeTab == 1) {
         when {
@@ -1031,7 +1070,7 @@ fun PlayerScreen() {
                                 if (recentArtists.isEmpty()) Text("Hier erscheinen Künstler, sobald du einen Titel startest.", color = Color.LightGray)
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     recentArtists.take(20).forEach { artist ->
-                                        Column(Modifier.width(88.dp).clickable { selectedArtist = artist; selectedArtistAlbum = null }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                        Column(Modifier.width(88.dp).combinedClickable(onClick = { selectedArtist = artist; selectedArtistAlbum = null }, onLongClick = { recentArtistToRemove = artist }), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                             ArtworkImage(artworkManager.artistFile(artist), Modifier.size(76.dp), CircleShape, artist.take(1).uppercase())
                                             Spacer(Modifier.height(6.dp)); Text(artist, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                         }
@@ -1066,7 +1105,7 @@ fun PlayerScreen() {
                                 if (resumable.isEmpty()) Text("Hier erscheinen deine begonnenen Hörbücher.", color = Color.LightGray)
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     resumable.forEach { saved ->
-                                        Column(Modifier.width(100.dp).clickable { resumeAudiobook(saved.bookKey) }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                        Column(Modifier.width(100.dp).combinedClickable(onClick = { resumeAudiobook(saved.bookKey) }, onLongClick = { recentBookToRemove = saved.bookKey }), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                             Surface(Modifier.size(88.dp), shape = CircleShape, color = Color(0xFF294B36)) {
                                                 Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(Icons.Default.Headphones, null, tint = Color(0xFF1ED760), modifier = Modifier.size(38.dp)) }
                                             }
