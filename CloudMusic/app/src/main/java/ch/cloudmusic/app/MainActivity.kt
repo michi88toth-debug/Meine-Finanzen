@@ -428,7 +428,7 @@ fun PlayerScreen() {
         singleTrackDisplay = false
         val matches = cloudTracks.filter { artistOf(it).equals(artist, true) }.shuffled()
         val player = controller ?: return
-        val media = matches.map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(albumOf(track)).build()).build() }
+        val media = matches.map { track -> MediaItem.Builder().setMediaId(track.id).setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(albumOf(track)).build()).build() }
         stopOtherPlayer(false); player.setMediaItems(media); player.prepare(); player.play(); recordRecentArtist(artist); current = "Zufallswiedergabe · " + artist; selectedArtist = null
     }
     fun playArtistAlbumTrack(artist: String, album: String, selectedTrack: CloudTrack) {
@@ -436,7 +436,7 @@ fun PlayerScreen() {
         val tracks = cloudTracks.filter { artistOf(it).equals(artist, true) && albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
         val start = tracks.indexOfFirst { it.id == selectedTrack.id }.coerceAtLeast(0)
         val player = controller ?: return
-        val media = tracks.map { track -> MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(album).build()).build() }
+        val media = tracks.map { track -> MediaItem.Builder().setMediaId(track.id).setUri(Uri.parse(track.streamUrl)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(album).build()).build() }
         stopOtherPlayer(false); player.setMediaItems(media, start, 0); player.prepare(); player.play(); recordRecentArtist(artist); current = selectedTrack.name.substringAfterLast(" · ")
     }
     fun playPlaylistTrack(playlistName: String, selectedTrackId: String) {
@@ -505,7 +505,7 @@ fun PlayerScreen() {
         val queue = if (continueArtist) listOf(selectedTrack) + cloudTracks.filter { it.id != selectedTrack.id && artistOf(it).equals(artist, true) }.shuffled() else listOf(selectedTrack)
         val media = queue.map { track ->
             val metadata = MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artistOf(track)).setAlbumTitle(albumOf(track)).build()
-            MediaItem.Builder().setUri(Uri.parse(track.streamUrl)).setMediaMetadata(metadata).build()
+            MediaItem.Builder().setMediaId(track.id).setUri(Uri.parse(track.streamUrl)).setMediaMetadata(metadata).build()
         }
         stopOtherPlayer(false); player.setMediaItems(media, 0, 0); player.prepare(); player.play()
         current = selectedTrack.name.substringAfterLast(" · ")
