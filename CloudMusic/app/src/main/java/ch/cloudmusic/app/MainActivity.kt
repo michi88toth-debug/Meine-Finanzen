@@ -561,7 +561,7 @@ fun PlayerScreen() {
     }
     fun playArtistAlbumTrack(artist: String, album: String, selectedTrack: CloudTrack) {
         singleTrackDisplay = false
-        val tracks = artistTracks.filter { albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
+        val tracks = cloudTracks.filter { artistOf(it).equals(artist, true) && albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
         val start = tracks.indexOfFirst { it.id == selectedTrack.id }.coerceAtLeast(0)
         val player = controller ?: return
         val media = tracks.map { track -> MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(album).build()).build() }
