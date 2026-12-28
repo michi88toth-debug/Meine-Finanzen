@@ -561,7 +561,7 @@ fun PlayerScreen() {
     }
     fun playArtistAlbumTrack(artist: String, album: String, selectedTrack: CloudTrack) {
         singleTrackDisplay = false
-        val tracks = cloudTracks.filter { artistOf(it).equals(artist, true) && albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
+        val tracks = artistTracks.filter { albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
         val start = tracks.indexOfFirst { it.id == selectedTrack.id }.coerceAtLeast(0)
         val player = controller ?: return
         val media = tracks.map { track -> MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(album).build()).build() }
@@ -1033,7 +1033,9 @@ fun PlayerScreen() {
                 }
                 if (selectedArtist != null && !audiobookMode) {
                     val artist = selectedArtist!!
-                    val albums = cloudTracks.filter { artistOf(it).equals(artist, true) }.map { albumOf(it) }.distinct().filter { it.isNotBlank() }.sortedByDescending { artworkManager.releaseDate(artist, it) ?: "" }
+                    val artistTracks = musicIndex.tracksByArtist[artist].orEmpty()
+                    val albums = musicIndex.albumEntries.asSequence().filter { it.first.equals(artist, true) }
+                        .map { it.second }.distinct().sortedByDescending { artworkManager.releaseDate(artist, it) ?: "" }.toList()
                     Column(Modifier.weight(1f).fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text(if (selectedArtistAlbum == null) "Künstler" else "Album", color = Color.LightGray)
@@ -1056,7 +1058,7 @@ fun PlayerScreen() {
                                 ArtworkImage(artworkManager.artistFile(artist), Modifier.size(150.dp), CircleShape, artist.take(1).uppercase())
                                 Spacer(Modifier.height(14.dp))
                                 Text(artist, color = Color.White, style = MaterialTheme.typography.headlineLarge)
-                                Text("${albums.size} Alben · ${cloudTracks.count { artistOf(it).equals(artist, true) }} Titel", color = Color.LightGray)
+                                Text("${albums.size} Alben · ${artistTracks.size} Titel", color = Color.LightGray)
                                 Spacer(Modifier.height(18.dp))
                                 Button(onClick = { playArtistRandom(artist) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Shuffle, null); Text("  Alle Titel zufällig abspielen") }
                                 Spacer(Modifier.height(14.dp))
@@ -1321,7 +1323,7 @@ fun PlayerScreen() {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     PlaylistArtwork(
                                         trackIds = playlists[playlist].orEmpty(),
-                                        tracks = cloudTracks,
+                                        tracksById = musicIndex.tracksById,
                                         artworkManager = artworkManager,
                                         modifier = Modifier.size(42.dp)
                                     )
@@ -1389,7 +1391,7 @@ fun PlayerScreen() {
                                         Column(Modifier.width(82.dp).clickable { activePlaylist = name }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                             PlaylistArtwork(
                                                 trackIds = playlists[name].orEmpty(),
-                                                tracks = cloudTracks,
+                                                tracksById = musicIndex.tracksById,
                                                 artworkManager = artworkManager,
                                                 modifier = Modifier.size(76.dp)
                                             )
