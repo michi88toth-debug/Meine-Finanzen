@@ -125,6 +125,8 @@ fun PlayerScreen() {
     val favoriteArtistsRowState = rememberScrollState()
     val favoriteAlbumsRowState = rememberScrollState()
     val resumableAudiobooksRowState = rememberScrollState()
+    val homeVerticalScrollState = rememberScrollState()
+    val libraryVerticalScrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val oneDrive = remember { OneDriveClient(ctx) }
     var status by remember { mutableStateOf("Verbinde OneDrive oder öffne einzelne Musikdateien.") }
@@ -214,6 +216,8 @@ fun PlayerScreen() {
         favoriteArtistsRowState.scrollTo(0)
         favoriteAlbumsRowState.scrollTo(0)
         resumableAudiobooksRowState.scrollTo(0)
+        homeVerticalScrollState.scrollTo(0)
+        libraryVerticalScrollState.scrollTo(0)
     }
     var showExpandedPlayer by remember { mutableStateOf(false) }
     var singleTrackDisplay by remember { mutableStateOf(false) }
@@ -1330,7 +1334,7 @@ fun PlayerScreen() {
                     }
                 } else when (homeTab) {
                     0 -> {
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(homeVerticalScrollState), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (!audiobookMode) {
                                 Text("ZULETZT GEHÖRTE KÜNSTLER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
                                 if (recentArtists.isEmpty()) Text("Hier erscheinen Künstler, sobald du einen Titel startest.", color = Color.LightGray)
@@ -1514,7 +1518,7 @@ fun PlayerScreen() {
                         }
                     }
                     else -> {
-                        Column(Modifier.weight(1f).fillMaxWidth().then(if (audiobookMode) Modifier else Modifier.verticalScroll(rememberScrollState())), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f).fillMaxWidth().then(if (audiobookMode) Modifier else Modifier.verticalScroll(libraryVerticalScrollState)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if ((!audiobookMode && busy) || (audiobookMode && audiobookBusy)) {
                                 val prefs = ctx.getSharedPreferences(if (audiobookMode) "cm_audiobook_scan" else "cm_scan", 0)
                                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2922)), shape = RoundedCornerShape(18.dp)) {
