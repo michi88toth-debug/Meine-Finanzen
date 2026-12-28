@@ -37,6 +37,8 @@ class ArtworkManager(context: Context) {
 
     fun artistFile(artist: String): File = File(File(root, "artists"), "${key(artist)}.webp")
     fun albumFile(artist: String, album: String): File = File(File(root, "albums"), "${key(artist + "|||" + album)}.webp")
+    fun artistName(track: CloudTrack): String = artistOf(track)
+    fun albumName(track: CloudTrack): String = albumOf(track)
 
     suspend fun fillMissing(tracks: List<CloudTrack>): Result = withContext(Dispatchers.IO) {
         val groups = tracks.groupBy { artistOf(it) to albumOf(it) }
@@ -136,6 +138,50 @@ fun ArtworkImage(file: File, modifier: Modifier, shape: Shape, fallback: String)
         if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, contentScale = ContentScale.Crop)
         else Box(contentAlignment = Alignment.Center) {
             Text(fallback, color = Color(0xFF1ED760), style = MaterialTheme.typography.headlineMedium)
+        }
+    }
+}
+
+
+@Composable
+fun PlaylistArtwork(
+    trackIds: List<String>,
+    tracks: List<CloudTrack>,
+    artworkManager: ArtworkManager,
+    modifier: Modifier = Modifier
+) {
+    val files = trackIds.mapNotNull { id -> tracks.firstOrNull { it.id == id } }
+        .distinctBy { artworkManager.albumFile(artworkManager.artistName(it), artworkManager.albumName(it)).absolutePath }
+        .map { artworkManager.albumFile(artworkManager.artistName(it), artworkManager.albumName(it)) }
+        .filter { it.exists() && it.length() > 0L }
+        .take(4)
+
+    Surface(modifier = modifier, shape = CircleShape, color = Color(0xFF1B3028)) {
+        when (files.size) {
+            0 -> Box(contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Default.QueueMusic,
+                    contentDescription = null,
+                    tint = Color(0xFF1ED760),
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+            1 -> ArtworkImage(files[0], Modifier.fillMaxSize(), RoundedCornerShape(0.dp), "♫")
+            2 -> Row(Modifier.fillMaxSize()) {
+                ArtworkImage(files[0], Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(0.dp), "♫")
+                ArtworkImage(files[1], Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(0.dp), "♫")
+            }
+            else -> Column(Modifier.fillMaxSize()) {
+                Row(Modifier.weight(1f)) {
+                    ArtworkImage(files[0], Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(0.dp), "♫")
+                    ArtworkImage(files[1], Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(0.dp), "♫")
+                }
+                Row(Modifier.weight(1f)) {
+                    ArtworkImage(files[2], Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(0.dp), "♫")
+                    if (files.size > 3) ArtworkImage(files[3], Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(0.dp), "♫")
+                    else Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF1B3028)))
+                }
+            }
         }
     }
 }
