@@ -211,3 +211,105 @@ fun PlaylistArtwork(
         }
     }
 }
+
+
+/** Separate, compact artwork cache and public catalogue lookup for audiobooks. */
+class AudiobookArtworkManager(context: Context) {
+    private val root = File(context.filesDir, "audiobook_artwork").apply { mkdirs() }
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
+        .callTimeout(15, TimeUnit.SECONDS)
+        .build()
+
+    data class Book(val title: String, val author: String)
+    data class Result(val added: Int, val skipped: Int)
+
+    fun bookFile(title: String, author: String): File =
+        File(root, "${key(author + "|||" + title)}.webp")
+
+    suspend fun fillMissing(books: List<Book>): Result = withContext(Dispatchers.IO) {
+        var added = 0
+        var skipped = 0
+        for (book in books.distinctBy { key(it.author + "|||" + it.title) }) {
+            if (book.title.isBlank()) continue
+            val target = bookFile(book.title, book.author)
+            if (target.exists() && target.length() > 0L) {
+                skipped++
+                continue
+            }
+            val image = searchGoogleBooks(book) ?: searchOpenLibrary(book)
+            if (image != null && saveSmallWebp(image, target)) added++
+        }
+        Result(added, skipped)
+    }
+
+    // Google Books is a public catalogue search, not an Audible/BookBeat account scraper.
+    private fun searchGoogleBooks(book: Book): String? {
+        val q = "intitle:${book.title}" + if (book.author.isNotBlank()) " inauthor:${book.author}" else ""
+        val json = getJson("https://www.googleapis.com/books/v1/volumes?q=" + enc(q) + "&maxResults=10")
+            ?: return null
+        val items = json.optJSONArray("items") ?: return null
+        for (i in 0 until items.length()) {
+            val info = items.optJSONObject(i)?.optJSONObject("volumeInfo") ?: continue
+            if (normal(info.optString("title")) != normal(book.title)) continue
+            val authors = info.optJSONArray("authors")
+            if (book.author.isNotBlank() && (authors == null ||
+                (0 until authors.length()).none { normal(authors.optString(it)) == normal(book.author) })) continue
+            val links = info.optJSONObject("imageLinks") ?: continue
+            val url = links.optString("thumbnail").ifBlank { links.optString("smallThumbnail") }
+                .replace("http://", "https://")
+            if (url.startsWith("https://")) return url
+        }
+        return null
+    }
+
+    private fun searchOpenLibrary(book: Book): String? {
+        val query = "https://openlibrary.org/search.json?title=" + enc(book.title) +
+            if (book.author.isNotBlank()) "&author=" + enc(book.author) + "&limit=10" else "&limit=10"
+        val json = getJson(query) ?: return null
+        val docs = json.optJSONArray("docs") ?: return null
+        for (i in 0 until docs.length()) {
+            val doc = docs.optJSONObject(i) ?: continue
+            if (normal(doc.optString("title")) != normal(book.title)) continue
+            val authors = doc.optJSONArray("author_name")
+            if (book.author.isNotBlank() && (authors == null ||
+                (0 until authors.length()).none { normal(authors.optString(it)) == normal(book.author) })) continue
+            val coverId = doc.optInt("cover_i", 0)
+            if (coverId > 0) return "https://covers.openlibrary.org/b/id/$coverId-M.jpg"
+        }
+        return null
+    }
+
+    private fun getJson(url: String): JSONObject? = try {
+        val request = Request.Builder().url(url).header("User-Agent", "CloudMusic/0.4 (audiobook artwork)").build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) null else JSONObject(response.body?.string().orEmpty())
+        }
+    } catch (_: Exception) { null }
+
+    private fun saveSmallWebp(url: String, target: File): Boolean = try {
+        val request = Request.Builder().url(url).header("User-Agent", "CloudMusic/0.4").build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return false
+            val bytes = response.body?.bytes() ?: return false
+            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return false
+            val scaled = Bitmap.createScaledBitmap(decoded, 112, 112, true)
+            target.parentFile?.mkdirs()
+            val temp = File(target.parentFile, target.name + ".tmp")
+            temp.outputStream().use { out ->
+                @Suppress("DEPRECATION")
+                scaled.compress(Bitmap.CompressFormat.WEBP, 48, out)
+            }
+            if (decoded !== scaled) scaled.recycle()
+            decoded.recycle()
+            if (temp.length() <= 0L) { temp.delete(); false }
+            else { if (target.exists()) target.delete(); temp.renameTo(target) }
+        }
+    } catch (_: Exception) { false }
+
+    private fun key(value: String): String = MessageDigest.getInstance("SHA-256")
+        .digest(value.trim().lowercase().toByteArray()).take(12).joinToString("") { "%02x".format(it) }
+    private fun normal(value: String): String = value.trim().lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
+    private fun enc(value: String): String = java.net.URLEncoder.encode(value, "UTF-8")
+}
