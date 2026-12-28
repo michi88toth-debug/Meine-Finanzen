@@ -180,6 +180,11 @@ fun PlayerScreen() {
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var busy by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var debouncedSearchQuery by remember { mutableStateOf("") }
+    LaunchedEffect(searchQuery) {
+        delay(250)
+        debouncedSearchQuery = searchQuery
+    }
     var searchType by remember { mutableStateOf("Titel") }
     var audiobookSearchType by remember { mutableStateOf("Buchtitel") }
     var playerPositionMs by remember { mutableLongStateOf(0L) }
@@ -1114,9 +1119,24 @@ fun PlayerScreen() {
                     val tracksInFolder = remember(cloudTracks, selectedPath) {
                         cloudTracks.filter { musicFolders(it).joinToString("/") == selectedPath }.sortedBy { it.name.lowercase() }
                     }
+                    val descendantTracks = remember(cloudTracks, selectedPath) {
+                        cloudTracks.filter { track ->
+                            val path = musicFolders(track).joinToString("/")
+                            path == selectedPath || path.startsWith("$selectedPath/")
+                        }.distinctBy { it.id }
+                    }
                     Column(Modifier.weight(1f).fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text(selectedPath.substringAfterLast("/"), color = Color(0xFF1ED760), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), maxLines = 1)
+                            val folderOfflineKey = "music_folder:" + selectedPath
+                            IconButton(enabled = offlineBusyKey == null && descendantTracks.isNotEmpty(), onClick = { toggleOfflineCollection(folderOfflineKey, "music_folder", selectedPath.substringAfterLast("/"), descendantTracks) }) {
+                                if (offlineBusyKey == folderOfflineKey) {
+                                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF1ED760))
+                                        Text("${offlineProgress.first}/${offlineProgress.second}", fontSize = 8.sp, color = Color.White)
+                                    }
+                                } else Icon(if (offlineStorage.isSaved(folderOfflineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline, contentDescription = if (offlineStorage.isSaved(folderOfflineKey)) "Ordner offline entfernen" else "Ordner herunterladen", tint = Color(0xFF1ED760))
+                            }
                             TextButton(onClick = { selectedMusicFolder = selectedPath.substringBeforeLast("/", "").ifBlank { null } }) {
                                 Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF1ED760))
                                 Spacer(Modifier.width(4.dp))
@@ -1345,7 +1365,7 @@ fun PlayerScreen() {
                                     Text(p.getInt("count", 0).toString() + " Hörbuchtitel gefunden", color = Color.LightGray)
                                 }
                             }
-                            val visibleOffline = offlineCollections.filter { if (audiobookMode) it.kind == "audiobook" else it.kind == "music_album" || it.kind == "music_playlist" }
+                            val visibleOffline = offlineCollections.filter { if (audiobookMode) it.kind == "audiobook" else it.kind == "music_album" || it.kind == "music_playlist" || it.kind == "music_folder" }
                             Text("OFFLINE VERFÜGBAR", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
                             if (visibleOffline.isEmpty()) Text("Noch keine Downloads gespeichert.", color = Color.LightGray)
                             visibleOffline.forEach { saved ->
@@ -1359,7 +1379,7 @@ fun PlayerScreen() {
                                             }
                                         }) {
                                             Text(saved.title, color = Color.White)
-                                            Text(if (saved.kind == "music_playlist") "Playlist" else if (saved.kind == "audiobook") "Hörbuch" else "Album", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                            Text(if (saved.kind == "music_playlist") "Playlist" else if (saved.kind == "audiobook") "Hörbuch" else if (saved.kind == "music_folder") "Ordner" else "Album", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                                         }
                                         IconButton(enabled = offlineBusyKey == null, onClick = { scope.launch { offlineStorage.remove(saved.key); refreshOfflineCollections() } }) { Icon(Icons.Default.Delete, "Offline-Download entfernen", tint = Color(0xFFFF6B6B)) }
                                     }
@@ -1381,11 +1401,11 @@ fun PlayerScreen() {
                                 }
                             }
                             LazyColumn(Modifier.weight(1f)) {
-                                if (searchQuery.isNotBlank()) {
+                                if (debouncedSearchQuery.isNotBlank()) {
                                     if (audiobookMode) {
                                         val filtered = audiobookTracks.filter { track ->
-                                            if (audiobookSearchType == "Autor") audiobookAuthor(track).contains(searchQuery, true)
-                                            else audiobookBookKey(track).contains(searchQuery, true)
+                                            if (audiobookSearchType == "Autor") audiobookAuthor(track).contains(debouncedSearchQuery, true)
+                                            else audiobookBookKey(track).contains(debouncedSearchQuery, true)
                                         }
                                         itemsIndexed(filtered) { _, track ->
                                             Row(Modifier.fillMaxWidth().clickable {
@@ -1405,7 +1425,7 @@ fun PlayerScreen() {
                                         }
                                     } else when (searchType) {
                                         "Künstler" -> {
-                                            val results = musicIndex.artists.filter { it.contains(searchQuery, true) }
+                                            val results = musicIndex.artists.filter { it.contains(debouncedSearchQuery, true) }
                                             itemsIndexed(results) { _, artist ->
                                                 Row(Modifier.fillMaxWidth().clickable { selectedArtist = artist; selectedArtistAlbum = null }.padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                                     Surface(Modifier.size(44.dp), shape = CircleShape, color = Color(0xFF294B36)) { Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(artist.take(1).uppercase(), color = Color(0xFF1ED760)) } }
@@ -1415,7 +1435,7 @@ fun PlayerScreen() {
                                         }
                                         "Ordner" -> {
                                             val results = cloudTracks.flatMap { track -> musicFolders(track).indices.map { index -> musicFolders(track).take(index + 1).joinToString("/") } }
-                                                .distinct().filter { it.substringAfterLast("/").contains(searchQuery, true) }.sortedBy { it.lowercase() }
+                                                .distinct().filter { it.substringAfterLast("/").contains(debouncedSearchQuery, true) }.sortedBy { it.lowercase() }
                                             itemsIndexed(results) { _, folderPath ->
                                                 Row(Modifier.fillMaxWidth().clickable { selectedMusicFolder = folderPath; homeTab = 2 }.padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                                     Icon(Icons.Default.Folder, null, tint = Color(0xFF1ED760), modifier = Modifier.size(38.dp))
@@ -1428,7 +1448,7 @@ fun PlayerScreen() {
                                             }
                                         }
                                         "Album" -> {
-                                            val results = musicIndex.albumEntries.filter { it.second.contains(searchQuery, true) }.groupBy { it.first to it.second }.toList()
+                                            val results = musicIndex.albumEntries.filter { it.second.contains(debouncedSearchQuery, true) }.groupBy { it.first to it.second }.toList()
                                             itemsIndexed(results) { _, entry ->
                                                 val artist = entry.first.first; val album = entry.first.second
                                                 Row(Modifier.fillMaxWidth().clickable { selectedArtist = artist; selectedArtistAlbum = album }.padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -1438,7 +1458,7 @@ fun PlayerScreen() {
                                             }
                                         }
                                         else -> {
-                                            val filtered = cloudTracks.filter { it.name.substringAfterLast(" · ").contains(searchQuery, true) || it.name.contains(searchQuery, true) }
+                                            val filtered = cloudTracks.filter { it.name.substringAfterLast(" · ").contains(debouncedSearchQuery, true) || it.name.contains(debouncedSearchQuery, true) }
                                             itemsIndexed(filtered) { _, track ->
                                                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                                     Row(Modifier.weight(1f).clickable { playCloud(cloudTracks.indexOf(track)) }.padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
