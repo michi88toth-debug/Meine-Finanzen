@@ -38,6 +38,8 @@ import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Headphones
@@ -169,6 +171,8 @@ fun PlayerScreen() {
     var repeatMode by remember { mutableIntStateOf(0) }
     var selectedArtist by remember { mutableStateOf<String?>(null) }
     var selectedArtistAlbum by remember { mutableStateOf<String?>(null) }
+    var selectedMusicFolder by remember { mutableStateOf<String?>(null) }
+    var showLibraryArtists by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getBoolean("show_library_artists", true)) }
     var showArtistAlbums by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var continueArtist by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getBoolean("continue_artist", false)) }
@@ -247,9 +251,10 @@ fun PlayerScreen() {
         )
     }
 
-    BackHandler(enabled = showExpandedPlayer || selectedArtist != null || activePlaylist != null || selectedAudiobookAlbum != null || selectedAudiobookVolume != null || homeTab == 1) {
+    BackHandler(enabled = showExpandedPlayer || selectedMusicFolder != null || selectedArtist != null || activePlaylist != null || selectedAudiobookAlbum != null || selectedAudiobookVolume != null || homeTab == 1) {
         when {
             showExpandedPlayer -> showExpandedPlayer = false
+            selectedMusicFolder != null -> selectedMusicFolder = selectedMusicFolder!!.substringBeforeLast("/", "").ifBlank { null }
             selectedAudiobookVolume != null -> selectedAudiobookVolume = null
             selectedAudiobookAlbum != null -> selectedAudiobookAlbum = null
             selectedArtist != null && selectedArtistAlbum != null -> selectedArtistAlbum = null
@@ -1420,15 +1425,73 @@ fun PlayerScreen() {
                                     }
                                 }
                             } else if (!audiobookMode) {
-                                Text("KÜNSTLER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
-                                if (musicIndex.artists.isEmpty()) Text("Noch keine Künstler – verbinde OneDrive über das Menü.", color = Color.LightGray)
-                                LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    itemsIndexed(musicIndex.artists, key = { _, artist -> artist }) { _, artist ->
-                                        Column(Modifier.width(88.dp).clickable { selectedArtist = artist }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                            ArtworkImage(artworkManager.artistFile(artist), Modifier.size(76.dp), CircleShape, artist.take(1).uppercase())
-                                            Spacer(Modifier.height(6.dp)); Text(artist, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                // Browse the actual OneDrive folder hierarchy using the relative paths
+                                // already stored on each scanned CloudTrack.
+                                val selectedPath = selectedMusicFolder.orEmpty()
+                                val folderPaths = remember(cloudTracks) {
+                                    cloudTracks.map { musicFolders(it).joinToString("/") }.filter { it.isNotBlank() }.distinct()
+                                }
+                                val prefix = if (selectedPath.isBlank()) "" else "$selectedPath/"
+                                val childFolders = remember(folderPaths, selectedPath) {
+                                    folderPaths.filter { it.startsWith(prefix) && it != selectedPath }
+                                        .mapNotNull { path -> path.removePrefix(prefix).substringBefore("/").takeIf { it.isNotBlank() } }
+                                        .distinct().sortedBy { it.lowercase() }
+                                }
+                                val tracksInFolder = remember(cloudTracks, selectedPath) {
+                                    if (selectedPath.isBlank()) emptyList()
+                                    else cloudTracks.filter { musicFolders(it).joinToString("/") == selectedPath }.sortedBy { it.name.lowercase() }
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text(if (selectedPath.isBlank()) "ORDNER" else selectedPath.substringAfterLast("/").uppercase(),
+                                        color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                    if (selectedPath.isNotBlank()) {
+                                        TextButton(onClick = { selectedMusicFolder = selectedPath.substringBeforeLast("/", "").ifBlank { null } }) {
+                                            Icon(Icons.Default.ArrowBack, null, tint = Color(0xFF1ED760))
+                                            Spacer(Modifier.width(4.dp)); Text("Zurück", color = Color(0xFF1ED760))
                                         }
                                     }
+                                }
+                                if (childFolders.isNotEmpty()) {
+                                    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        itemsIndexed(childFolders, key = { _, folder -> folder }) { _, folder ->
+                                            Column(Modifier.width(88.dp).clickable {
+                                                selectedMusicFolder = if (selectedPath.isBlank()) folder else "$selectedPath/$folder"
+                                            }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                                Surface(Modifier.size(76.dp), color = Color(0xFF1B2922), shape = RoundedCornerShape(18.dp)) {
+                                                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                                        Icon(Icons.Default.Folder, contentDescription = "Ordner $folder", tint = Color(0xFF1ED760), modifier = Modifier.size(42.dp))
+                                                    }
+                                                }
+                                                Spacer(Modifier.height(6.dp))
+                                                Text(folder, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall,
+                                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                            }
+                                        }
+                                    }
+                                } else if (selectedPath.isNotBlank()) {
+                                    val firstTrack = tracksInFolder.firstOrNull()
+                                    if (firstTrack != null) {
+                                        val artist = artistOf(firstTrack)
+                                        val album = albumOf(firstTrack)
+                                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            ArtworkImage(artworkManager.albumFile(artist, album), Modifier.size(88.dp), RoundedCornerShape(12.dp), "♫")
+                                            Spacer(Modifier.width(12.dp))
+                                            Column {
+                                                Text(album, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                                Text(artist, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                        tracksInFolder.forEach { track ->
+                                            Row(Modifier.fillMaxWidth().clickable { playCloud(cloudTracks.indexOfFirst { it.id == track.id }) }.padding(horizontal = 8.dp, vertical = 10.dp),
+                                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
+                                                Spacer(Modifier.width(12.dp))
+                                                Text(track.name.substringAfterLast(" · "), color = Color.White)
+                                            }
+                                        }
+                                    } else Text("In diesem Ordner wurden keine Titel gefunden.", color = Color.LightGray)
+                                } else if (folderPaths.isEmpty()) {
+                                    Text("Noch keine Musikordner – verbinde OneDrive über das Menü.", color = Color.LightGray)
                                 }
                                 Text("PLAYLISTS", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
                                 val lists = playlists.entries.sortedBy { it.key.lowercase() }
@@ -1436,15 +1499,28 @@ fun PlayerScreen() {
                                     FilledIconButton(onClick = { playlistName = ""; showCreatePlaylist = true }, modifier = Modifier.size(76.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) { Icon(Icons.Default.Add, "Playlist erstellen", modifier = Modifier.size(30.dp)) }
                                     lists.forEach { (name, _) ->
                                         Column(Modifier.width(82.dp).clickable { activePlaylist = name }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                            PlaylistArtwork(
-                                                trackIds = playlists[name].orEmpty(),
-                                                tracks = cloudTracks,
-                                                artworkManager = artworkManager,
-                                                modifier = Modifier.size(76.dp)
-                                            )
+                                            PlaylistArtwork(trackIds = playlists[name].orEmpty(), tracks = cloudTracks, artworkManager = artworkManager, modifier = Modifier.size(76.dp))
                                             Spacer(Modifier.height(5.dp))
                                             Text(name, color = Color.White, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall)
                                             IconButton(onClick = { playlistToDelete = name }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Delete, "Playlist löschen", tint = Color(0xFFFF6B6B), modifier = Modifier.size(18.dp)) }
+                                        }
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text("KÜNSTLER", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                    Switch(checked = showLibraryArtists, onCheckedChange = {
+                                        showLibraryArtists = it
+                                        ctx.getSharedPreferences("cm_settings", 0).edit().putBoolean("show_library_artists", it).apply()
+                                    })
+                                }
+                                if (showLibraryArtists) {
+                                    if (musicIndex.artists.isEmpty()) Text("Noch keine Künstler – verbinde OneDrive über das Menü.", color = Color.LightGray)
+                                    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        itemsIndexed(musicIndex.artists, key = { _, artist -> artist }) { _, artist ->
+                                            Column(Modifier.width(88.dp).clickable { selectedArtist = artist }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                                ArtworkImage(artworkManager.artistFile(artist), Modifier.size(76.dp), CircleShape, artist.take(1).uppercase())
+                                                Spacer(Modifier.height(6.dp)); Text(artist, color = Color.White, maxLines = 2, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                            }
                                         }
                                     }
                                 }
