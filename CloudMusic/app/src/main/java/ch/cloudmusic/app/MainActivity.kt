@@ -1081,14 +1081,14 @@ fun PlayerScreen() {
                                     }
                                 )
                             } else {
-                                DropdownMenuItem(text = { Text(if (artworkBusy) "Bilder werden ergänzt …" else "Bilder und Cover ergänzen") }, enabled = !artworkBusy && cloudTracks.isNotEmpty(), onClick = {
+                                DropdownMenuItem(text = { Text(if (artworkBusy) "Bilder werden neu gesucht …" else "Bilder und Cover neu suchen") }, enabled = !artworkBusy && cloudTracks.isNotEmpty(), onClick = {
                                     menuExpanded = false
                                     if (!artworkBusy) scope.launch {
                                         artworkBusy = true
-                                        status = "Suche fehlende Künstlerbilder und Album-Cover …"
+                                        status = "Vorhandene Künstlerbilder und Album-Cover werden ersetzt und neu gesucht …"
                                         try {
-                                            val result = artworkManager.fillMissing(cloudTracks) { done, total -> artworkProgress = done to total }
-                                            status = "Bilder ergänzt: ${result.artistsAdded} Künstlerbilder, ${result.albumsAdded} Album-Cover. Bereits vorhanden: ${result.skipped}."
+                                            val result = artworkManager.fillMissing(cloudTracks, forceRefresh = true) { done, total -> artworkProgress = done to total }
+                                            status = "Neusuche abgeschlossen: ${result.artistsAdded} Künstlerbilder, ${result.albumsAdded} Album-Cover neu gespeichert. Nicht gefundene Bilder bleiben leer."
                                         } catch (e: Exception) {
                                             status = "Bilder konnten nicht vollständig ergänzt werden: ${e.message ?: "Unbekannter Fehler"}"
                                         } finally { artworkBusy = false }
