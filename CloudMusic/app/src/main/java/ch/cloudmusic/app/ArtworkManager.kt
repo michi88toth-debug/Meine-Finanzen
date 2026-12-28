@@ -34,6 +34,34 @@ import java.util.concurrent.TimeUnit
 
 class ArtworkManager(context: Context) {
     private val root = File(context.filesDir, "artwork").apply { mkdirs() }
+    private val releaseDateFile = File(context.filesDir, "album_release_dates.json")
+    private val releaseDates = mutableMapOf<String, String>().apply {
+        try {
+            val saved = JSONObject(releaseDateFile.readText())
+            val keys = saved.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val value = saved.optString(key)
+                if (value.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) put(key, value)
+            }
+        } catch (_: Exception) { }
+    }
+
+    fun releaseDate(artist: String, album: String): String? =
+        releaseDates[key(artist + "|||" + album)]
+
+    private fun saveReleaseDates() {
+        try {
+            val json = JSONObject()
+            releaseDates.forEach { (k, v) -> json.put(k, v) }
+            val temp = File(releaseDateFile.parentFile, releaseDateFile.name + ".tmp")
+            temp.writeText(json.toString())
+            if (temp.length() > 0L) {
+                if (releaseDateFile.exists()) releaseDateFile.delete()
+                temp.renameTo(releaseDateFile)
+            }
+        } catch (_: Exception) { }
+    }
     private val http = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(12, TimeUnit.SECONDS)
@@ -76,9 +104,14 @@ class ArtworkManager(context: Context) {
         for ((artist, album) in albums) {
             try {
                 val target = albumFile(artist, album)
+                val metadata = searchAlbumMetadata(artist, album)
+                metadata.second?.let { date ->
+                    releaseDates[key(artist + "|||" + album)] = date
+                    saveReleaseDates()
+                }
                 if (target.exists() && target.length() > 0L) skipped++
                 else {
-                    val imageUrl = searchAlbumImage(artist, album)
+                    val imageUrl = metadata.first
                     if (imageUrl != null && saveSmallWebp(imageUrl, target)) albumsAdded++
                 }
             } finally {
@@ -128,20 +161,22 @@ class ArtworkManager(context: Context) {
         return null
     }
 
-    private fun searchAlbumImage(artist: String, album: String): String? {
+    private fun searchAlbumMetadata(artist: String, album: String): Pair<String?, String?> {
         val query = "artist:\"$artist\" album:\"$album\""
-        val json = getJson("https://api.deezer.com/search/album?q=" + enc(query)) ?: return null
-        val data = json.optJSONArray("data") ?: return null
+        val json = getJson("https://api.deezer.com/search/album?q=" + enc(query)) ?: return null to null
+        val data = json.optJSONArray("data") ?: return null to null
         for (i in 0 until data.length()) {
             val item = data.optJSONObject(i) ?: continue
             val titleMatches = normal(item.optString("title")) == normal(album)
             val artistMatches = normal(item.optJSONObject("artist")?.optString("name").orEmpty()) == normal(artist)
             if (titleMatches && artistMatches) {
-                return item.optString("cover_medium").takeIf { it.startsWith("https://") }
+                val image = item.optString("cover_medium").takeIf { it.startsWith("https://") }
                     ?: item.optString("cover_small").takeIf { it.startsWith("https://") }
+                val date = item.optString("release_date").takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
+                return image to date
             }
         }
-        return null
+        return null to null
     }
 
     private fun getJson(url: String): JSONObject? = try {
