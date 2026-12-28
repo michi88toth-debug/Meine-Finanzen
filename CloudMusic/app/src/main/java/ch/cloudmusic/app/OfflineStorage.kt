@@ -46,8 +46,7 @@ class OfflineStorage(context: Context) {
             tracks.distinctBy { it.id }.forEachIndexed { index, track ->
                 val target = fileFor(track.id)
                 if (!target.isFile || target.length() == 0L) {
-                    val url = client.refreshStreamUrl(track.id)
-                    client.downloadUrlToFile(url, target)
+                    client.downloadItemToFile(track.id, target)
                 }
                 // Compose/UI callbacks must only be invoked from the main thread.
                 withContext(Dispatchers.Main) {
