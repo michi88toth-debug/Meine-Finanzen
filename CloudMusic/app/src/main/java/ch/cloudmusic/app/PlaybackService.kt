@@ -379,7 +379,7 @@ class AudiobookPlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         // Keep the next playlist item ready before the current track ends.
-        p.setPreloadConfiguration(ExoPlayer.PreloadConfiguration(5_000_000L))
+        p.setPreloadConfiguration(ExoPlayer.PreloadConfiguration(30_000_000L))
         player = p
         // Attach URL recovery before restoring a queue: restore() calls prepare(), which can
         // immediately fail when a cached OneDrive download URL expired while the app was closed.
