@@ -654,22 +654,16 @@ fun PlayerScreen() {
         }
         musicIndex = built
     }
-    // Use the URL already returned by the library scan immediately. Refresh it
-    // in the background and cache the fresh URL for later plays, so Graph API
-    // latency does not delay starting every selected track.
-    val refreshedStreamUrls = remember { mutableStateMapOf<String, Pair<String, Long>>() }
-    fun refreshSelectedTrack(track: CloudTrack): CloudTrack {
+    // OneDrive download URLs are short-lived. Refresh the selected online
+    // track before prepare(), so ExoPlayer never spends seconds retrying an
+    // expired URL. Offline tracks remain fully local and need no network call.
+    suspend fun refreshSelectedTrack(track: CloudTrack): CloudTrack {
         if (offlineStorage.uriFor(track.id) != null) return track
-        val now = System.currentTimeMillis()
-        val cached = refreshedStreamUrls[track.id]
-        if (cached != null && now - cached.second < 45 * 60 * 1000L) {
-            return track.copy(streamUrl = cached.first)
+        return try {
+            track.copy(streamUrl = oneDrive.refreshStreamUrl(track.id))
+        } catch (_: Exception) {
+            track
         }
-        scope.launch(Dispatchers.IO) {
-            runCatching { oneDrive.refreshStreamUrl(track.id) }
-                .onSuccess { url -> refreshedStreamUrls[track.id] = url to System.currentTimeMillis() }
-        }
-        return track
     }
     fun recordRecentArtist(artist: String) {
         recentArtists = (listOf(artist) + recentArtists.filterNot { it.equals(artist, true) }).take(20)
