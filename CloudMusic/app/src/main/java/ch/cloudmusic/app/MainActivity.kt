@@ -677,8 +677,8 @@ fun PlayerScreen() {
         val player = controller ?: run { status = "Player startet noch."; return }
         val media = tracks.map { track -> MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(album).build()).build() }
         stopOtherPlayer(false)
-        player.stop()
-        player.clearMediaItems()
+        // Replace the queue atomically; stop()+clearMediaItems() caused an avoidable
+        // extra player reset before preparing the selected album/folder track.
         player.setMediaItems(media, start, 0L)
         player.prepare()
         player.playWhenReady = true
@@ -805,8 +805,8 @@ fun PlayerScreen() {
                 .build()
         }
         stopOtherPlayer(false)
-        player.stop()
-        player.clearMediaItems()
+        // Replace the queue atomically; stop()+clearMediaItems() caused an avoidable
+        // extra player reset before preparing the selected album/folder track.
         player.setMediaItems(media, start, 0L)
         player.prepare()
         player.playWhenReady = true
