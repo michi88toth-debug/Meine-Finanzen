@@ -1913,7 +1913,7 @@ fun PlayerScreen() {
         }
     }
     if (showExpandedPlayer) {
-        Surface(Modifier.fillMaxSize().background(Color.Black), color = Color(0xFF101411)) {            
+        Surface(Modifier.fillMaxSize().navigationBarsPadding().background(Color.Black), color = Color(0xFF101411)) {            
                             Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
                                 Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.weight(1f, fill = true), verticalArrangement = Arrangement.Center) {
                                     Surface(Modifier.size(118.dp).padding(6.dp), shape = RoundedCornerShape(24.dp), color = Color(0xFF1B3028)) {
