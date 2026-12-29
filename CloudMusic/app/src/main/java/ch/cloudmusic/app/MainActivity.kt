@@ -1921,7 +1921,7 @@ fun PlayerScreen() {
                 dialogWindow?.navigationBarColor = android.graphics.Color.BLACK
                 dialogWindow?.isNavigationBarContrastEnforced = true
                 if (android.os.Build.VERSION.SDK_INT >= 28) {
-                    dialogWindow.navigationBarDividerColor = android.graphics.Color.BLACK
+                    dialogWindow?.navigationBarDividerColor = android.graphics.Color.BLACK
                 }
                 dialogWindow?.decorView?.systemUiVisibility =
                     dialogWindow.decorView.systemUiVisibility and android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
