@@ -61,3 +61,5 @@ dependencies {
  implementation("com.google.guava:guava:33.3.1-android")
  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }
+
+// CloudMusic streaming optimization build trigger.
