@@ -41,6 +41,8 @@ class OneDriveClient(private val context: Context) {
 
     // Use DNS-over-HTTPS as a fallback because some Android/network DNS resolvers
     // fail to resolve Microsoft hosts even when the browser can reach them.
+    internal fun playbackHttpClient(): OkHttpClient = httpClient
+
     private val httpClient: OkHttpClient by lazy {
         val bootstrapClient = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
