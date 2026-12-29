@@ -20,6 +20,9 @@ import androidx.core.app.NotificationCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import kotlinx.coroutines.CoroutineScope
@@ -132,7 +135,14 @@ class PlaybackService : MediaLibraryService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
+        // Reuse OneDrive's OkHttp client for streaming: connection pooling and
+        // DNS-over-HTTPS avoid repeated slow DNS/TCP setup on online tracks.
+        val streamDataSource = DefaultDataSource.Factory(
+            this,
+            OkHttpDataSource.Factory(OneDriveClient(this).playbackHttpClient())
+        )
         val p = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(streamDataSource))
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .build()
@@ -352,7 +362,14 @@ class AudiobookPlaybackService : MediaLibraryService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
             .build()
+        // Reuse OneDrive's OkHttp client for streaming: connection pooling and
+        // DNS-over-HTTPS avoid repeated slow DNS/TCP setup on online tracks.
+        val streamDataSource = DefaultDataSource.Factory(
+            this,
+            OkHttpDataSource.Factory(OneDriveClient(this).playbackHttpClient())
+        )
         val p = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(streamDataSource))
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .build()
