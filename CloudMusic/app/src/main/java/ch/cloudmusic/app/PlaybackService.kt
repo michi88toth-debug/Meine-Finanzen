@@ -20,6 +20,7 @@ import androidx.core.app.NotificationCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -114,6 +115,7 @@ private class PersistentPlayerState(context: android.content.Context, prefsName:
     fun release() { save(); handler.removeCallbacks(task) }
 }
 
+@OptIn(UnstableApi::class)
 class PlaybackService : MediaLibraryService() {
     companion object {
         const val ACTION_START_TIMER = "ch.cloudmusic.app.AUDIOBOOK_SLEEP_START"
@@ -147,7 +149,7 @@ class PlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         // Keep the next playlist item ready before the current track ends.
-        p.setPreloadConfiguration(Player.PreloadConfiguration(5_000_000L))
+        p.setPreloadConfiguration(ExoPlayer.PreloadConfiguration(5_000_000L))
         player = p
         persistentState = PersistentPlayerState(this, "cm_music_player_state", p)
         urlRefreshHandler = OneDriveUrlRefreshHandler(this, p)
@@ -312,6 +314,7 @@ class LibraryScanService : Service() {
     }
 }
 
+@OptIn(UnstableApi::class)
 class AudiobookPlaybackService : MediaLibraryService() {
     companion object {
         const val ACTION_START_TIMER = "ch.cloudmusic.app.AUDIOBOOK_SLEEP_START"
@@ -376,7 +379,7 @@ class AudiobookPlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         // Keep the next playlist item ready before the current track ends.
-        p.setPreloadConfiguration(Player.PreloadConfiguration(5_000_000L))
+        p.setPreloadConfiguration(ExoPlayer.PreloadConfiguration(5_000_000L))
         player = p
         // Attach URL recovery before restoring a queue: restore() calls prepare(), which can
         // immediately fail when a cached OneDrive download URL expired while the app was closed.
