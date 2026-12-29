@@ -77,3 +77,5 @@ jobs:
 # Rebuild after restoring folder and expanded-player tap-to-play actions
 
 # Rebuild after correcting expanded player handler formatting
+
+# Rebuild after fixing album and folder playback start and adding player error reporting
