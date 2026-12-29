@@ -1923,8 +1923,10 @@ fun PlayerScreen() {
                 if (android.os.Build.VERSION.SDK_INT >= 28) {
                     dialogWindow?.navigationBarDividerColor = android.graphics.Color.BLACK
                 }
-                dialogWindow?.decorView?.systemUiVisibility =
-                    dialogWindow.decorView.systemUiVisibility and android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+                dialogWindow?.decorView?.let { decor ->
+                    decor.systemUiVisibility =
+                        decor.systemUiVisibility and android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+                }
             }
             Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 28.dp), color = Color(0xFF101411)) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
