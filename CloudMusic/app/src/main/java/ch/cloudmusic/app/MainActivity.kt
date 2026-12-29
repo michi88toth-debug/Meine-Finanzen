@@ -1126,6 +1126,7 @@ fun PlayerScreen() {
                 dismissButton = { TextButton(onClick = { folderDialog = false }) { Text("Abbrechen") } }
             )
         }
+        Box(Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = Color(0xFF101411),
             bottomBar = {
@@ -1912,186 +1913,170 @@ fun PlayerScreen() {
         }
     }
     if (showExpandedPlayer) {
-        Dialog(onDismissRequest = { showExpandedPlayer = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true)) {
-            val dialogView = LocalView.current
-            val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
-            SideEffect {
-                // Keep Android's navigation controls in their own opaque strip,
-                // separate from the expanded player's scrolling queue.
-                dialogWindow?.navigationBarColor = android.graphics.Color.BLACK
-                dialogWindow?.isNavigationBarContrastEnforced = true
-                if (android.os.Build.VERSION.SDK_INT >= 28) {
-                    dialogWindow?.navigationBarDividerColor = android.graphics.Color.BLACK
-                }
-                dialogWindow?.decorView?.let { decor ->
-                    decor.systemUiVisibility =
-                        decor.systemUiVisibility and android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
-                }
-            }
-            Surface(Modifier.fillMaxSize().background(Color.Black), color = Color(0xFF101411)) {
-                Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
-                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.weight(1f, fill = true), verticalArrangement = Arrangement.Center) {
-                        Surface(Modifier.size(118.dp).padding(6.dp), shape = RoundedCornerShape(24.dp), color = Color(0xFF1B3028)) {
-                            Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = Color(0xFF1ED760), modifier = Modifier.size(110.dp)) }
-                        }
-                        Spacer(Modifier.height(18.dp))
-                        Text(
-                            if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch"
-                            else controller?.mediaMetadata?.title?.toString()?.takeIf { it.isNotBlank() } ?: current,
-                            color = Color.White, style = MaterialTheme.typography.headlineSmall,
-                            maxLines = 2, modifier = Modifier.fillMaxWidth()
-                        )
-                        val queuePlayer = if (audiobookMode) audiobookController else controller
-                        val queueCount = queuePlayer?.currentTimeline?.windowCount ?: 0
-                        val queueIndices = if (!audiobookMode && singleTrackDisplay) listOf(queuePlayer?.currentMediaItemIndex ?: 0) else (0 until queueCount).toList()
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Text(formatPlaybackTime(playerPositionMs), color = Color.LightGray, fontSize = 12.sp)
-                            Spacer(Modifier.width(10.dp))
-                            Slider(
-                                value = if (playerDurationMs > 0L) playerPositionMs.coerceIn(0L, playerDurationMs).toFloat() else 0f,
-                                onValueChange = { value ->
-                                    playerPositionMs = value.toLong()
-                                    (if (audiobookMode) audiobookController else controller)?.seekTo(value.toLong())
-                                },
-                                valueRange = 0f..(playerDurationMs.coerceAtLeast(1L).toFloat()),
-                                enabled = playerDurationMs > 0L,
-                                modifier = Modifier.weight(1f),
-                                colors = SliderDefaults.colors(thumbColor = Color(0xFF1ED760), activeTrackColor = Color(0xFF1ED760), inactiveTrackColor = Color(0xFF46534A))
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(formatPlaybackTime(playerDurationMs), color = Color.LightGray, fontSize = 12.sp)
-                        }
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                IconButton(onClick = { val p = if (audiobookMode) audiobookController else controller; p?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled; shuffleEnabled = it.shuffleModeEnabled } }) {
-                                    Icon(Icons.Default.Shuffle, null, tint = if (shuffleEnabled) Color(0xFF1ED760) else Color.LightGray)
-                                }
-                            }
-                            Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                IconButton(onClick = { if (audiobookMode) audiobookController?.seekToPrevious() else controller?.seekToPrevious() }) {
-                                    Icon(Icons.Default.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(34.dp))
-                                }
-                            }
-                            Box(Modifier.weight(1.2f), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                FilledIconButton(onClick = {
-                                    if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else { stopOtherPlayer(true); it.play() } }
-                                    else controller?.let { if (it.isPlaying) it.pause() else { stopOtherPlayer(false); it.play() } }
-                                }, modifier = Modifier.size(72.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) {
-                                    val playing = if (audiobookMode) audiobookController?.isPlaying == true else isPlaying
-                                    Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = if (playing) "Pause" else "Play", tint = Color(0xFF07140B), modifier = Modifier.size(38.dp))
-                                }
-                            }
-                            Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                IconButton(onClick = { if (audiobookMode) audiobookController?.seekToNext() else controller?.seekToNext() }) {
-                                    Icon(Icons.Default.SkipNext, null, tint = Color.White, modifier = Modifier.size(34.dp))
-                                }
-                            }
-                            Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                Box {
-                                    IconButton(onClick = {
-                                        val p = if (audiobookMode) audiobookController else controller
-                                        p?.let {
-                                            val nextMode = when (it.repeatMode) {
-                                                androidx.media3.common.Player.REPEAT_MODE_OFF -> androidx.media3.common.Player.REPEAT_MODE_ALL
-                                                androidx.media3.common.Player.REPEAT_MODE_ALL -> androidx.media3.common.Player.REPEAT_MODE_ONE
-                                                else -> androidx.media3.common.Player.REPEAT_MODE_OFF
-                                            }
-                                            it.repeatMode = nextMode
-                                            repeatMode = nextMode
-                                        }
-                                    }) {
-                                        Icon(Icons.Default.Repeat, contentDescription = "Wiederholung umschalten", tint = if (repeatMode != 0) Color(0xFF1ED760) else Color.LightGray)
+        Surface(Modifier.fillMaxSize().background(Color.Black), color = Color(0xFF101411)) {            
+                            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+                                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.weight(1f, fill = true), verticalArrangement = Arrangement.Center) {
+                                    Surface(Modifier.size(118.dp).padding(6.dp), shape = RoundedCornerShape(24.dp), color = Color(0xFF1B3028)) {
+                                        Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Icon(if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = Color(0xFF1ED760), modifier = Modifier.size(110.dp)) }
                                     }
-                                    if (repeatMode != 0) {
-                                        Text(if (repeatMode == 1) "1" else "All", color = Color(0xFF1ED760), fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 3.dp, bottom = 3.dp))
+                                    Spacer(Modifier.height(18.dp))
+                                    Text(
+                                        if (audiobookMode) audiobookController?.mediaMetadata?.title?.toString() ?: "Noch kein Hörbuch"
+                                        else controller?.mediaMetadata?.title?.toString()?.takeIf { it.isNotBlank() } ?: current,
+                                        color = Color.White, style = MaterialTheme.typography.headlineSmall,
+                                        maxLines = 2, modifier = Modifier.fillMaxWidth()
+                                    )
+                                    val queuePlayer = if (audiobookMode) audiobookController else controller
+                                    val queueCount = queuePlayer?.currentTimeline?.windowCount ?: 0
+                                    val queueIndices = if (!audiobookMode && singleTrackDisplay) listOf(queuePlayer?.currentMediaItemIndex ?: 0) else (0 until queueCount).toList()
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Text(formatPlaybackTime(playerPositionMs), color = Color.LightGray, fontSize = 12.sp)
+                                        Spacer(Modifier.width(10.dp))
+                                        Slider(
+                                            value = if (playerDurationMs > 0L) playerPositionMs.coerceIn(0L, playerDurationMs).toFloat() else 0f,
+                                            onValueChange = { value ->
+                                                playerPositionMs = value.toLong()
+                                                (if (audiobookMode) audiobookController else controller)?.seekTo(value.toLong())
+                                            },
+                                            valueRange = 0f..(playerDurationMs.coerceAtLeast(1L).toFloat()),
+                                            enabled = playerDurationMs > 0L,
+                                            modifier = Modifier.weight(1f),
+                                            colors = SliderDefaults.colors(thumbColor = Color(0xFF1ED760), activeTrackColor = Color(0xFF1ED760), inactiveTrackColor = Color(0xFF46534A))
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(formatPlaybackTime(playerDurationMs), color = Color.LightGray, fontSize = 12.sp)
                                     }
-                                }
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Spacer(Modifier.weight(1f))
-                            Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                    IconButton(onClick = {
-                                        (if (audiobookMode) audiobookController else controller)?.let { p ->
-                                            p.seekTo((p.currentPosition - 15_000L).coerceAtLeast(0L))
-                                        }
-                                    }) {
-                                        Icon(Icons.Default.FastRewind, contentDescription = "15 Sekunden zurück", tint = Color.White, modifier = Modifier.size(27.dp))
-                                    }
-                                    Text("15 sec", color = Color.LightGray, fontSize = 9.sp)
-                                }
-                            }
-                            Box(Modifier.weight(1.2f), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                IconButton(onClick = { showSleepTimer = true }) {
-                                    Icon(Icons.Default.AccessTime, contentDescription = "Sleeptimer", tint = Color.White, modifier = Modifier.size(25.dp))
-                                }
-                            }
-                            Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                    IconButton(onClick = {
-                                        (if (audiobookMode) audiobookController else controller)?.let { p ->
-                                            val end = p.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
-                                            p.seekTo((p.currentPosition + 15_000L).coerceAtMost(end))
-                                        }
-                                    }) {
-                                        Icon(Icons.Default.FastForward, contentDescription = "15 Sekunden vor", tint = Color.White, modifier = Modifier.size(27.dp))
-                                    }
-                                    Text("15 sec", color = Color.LightGray, fontSize = 9.sp)
-                                }
-                            }
-                            Spacer(Modifier.weight(1f))
-                        }
-                        if (queueIndices.isNotEmpty()) {
-                            LazyColumn(
-                                Modifier.fillMaxWidth().weight(1f).padding(top = 10.dp),
-                                contentPadding = PaddingValues(bottom = 18.dp)
-                            ) {
-                                itemsIndexed(queueIndices) { _, mediaIndex ->
-                                    val window = queuePlayer!!.currentTimeline.getWindow(mediaIndex, androidx.media3.common.Timeline.Window())
-                                    val metadata = window.mediaItem.mediaMetadata
-                                    val title = metadata.title?.toString() ?: "Titel ${mediaIndex + 1}"
-                                    val subtitle = listOfNotNull(metadata.artist?.toString(), metadata.albumTitle?.toString()).filter { it.isNotBlank() }.distinct().joinToString(" · ")
-                                    val selected = mediaIndex == queuePlayer.currentMediaItemIndex
-                                    Row(
-                                        Modifier.fillMaxWidth()
-                                            .background(if (selected) Color(0xFF203C2B) else Color(0xFF171F1A), RoundedCornerShape(12.dp))
-                                            .padding(start = 14.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
-                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                                    ) {
-                                        Row(Modifier.weight(1f).clickable {
-                                                if (queuePlayer.playbackState == Player.STATE_IDLE) queuePlayer.prepare()
-                                                queuePlayer.seekTo(mediaIndex, 0L)
-                                                queuePlayer.play()
-                                            }.padding(vertical = 6.dp),
-                                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                            Icon(if (selected) Icons.Default.PlayArrow else if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = if (selected) Color(0xFF1ED760) else Color.LightGray, modifier = Modifier.size(20.dp))
-                                            Spacer(Modifier.width(12.dp))
-                                            Column(Modifier.weight(1f)) {
-                                                Text(title, color = if (selected) Color(0xFF1ED760) else Color.White, maxLines = 1, style = MaterialTheme.typography.bodyLarge)
-                                                if (subtitle.isNotBlank()) Text(subtitle, color = Color.LightGray, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                            IconButton(onClick = { val p = if (audiobookMode) audiobookController else controller; p?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled; shuffleEnabled = it.shuffleModeEnabled } }) {
+                                                Icon(Icons.Default.Shuffle, null, tint = if (shuffleEnabled) Color(0xFF1ED760) else Color.LightGray)
                                             }
                                         }
-                                        if (!audiobookMode) {
-                                            val playlistTrack = musicIndex.tracksById[window.mediaItem.mediaId]
-                                            if (playlistTrack != null) {
-                                                IconButton(onClick = { selectedTrackForPlaylist = playlistTrack }) {
-                                                    Icon(Icons.Default.QueueMusic, contentDescription = "Titel zu Playlist hinzufügen", tint = Color(0xFF1ED760))
+                                        Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                            IconButton(onClick = { if (audiobookMode) audiobookController?.seekToPrevious() else controller?.seekToPrevious() }) {
+                                                Icon(Icons.Default.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(34.dp))
+                                            }
+                                        }
+                                        Box(Modifier.weight(1.2f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                            FilledIconButton(onClick = {
+                                                if (audiobookMode) audiobookController?.let { if (it.isPlaying) it.pause() else { stopOtherPlayer(true); it.play() } }
+                                                else controller?.let { if (it.isPlaying) it.pause() else { stopOtherPlayer(false); it.play() } }
+                                            }, modifier = Modifier.size(72.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) {
+                                                val playing = if (audiobookMode) audiobookController?.isPlaying == true else isPlaying
+                                                Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = if (playing) "Pause" else "Play", tint = Color(0xFF07140B), modifier = Modifier.size(38.dp))
+                                            }
+                                        }
+                                        Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                            IconButton(onClick = { if (audiobookMode) audiobookController?.seekToNext() else controller?.seekToNext() }) {
+                                                Icon(Icons.Default.SkipNext, null, tint = Color.White, modifier = Modifier.size(34.dp))
+                                            }
+                                        }
+                                        Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                            Box {
+                                                IconButton(onClick = {
+                                                    val p = if (audiobookMode) audiobookController else controller
+                                                    p?.let {
+                                                        val nextMode = when (it.repeatMode) {
+                                                            androidx.media3.common.Player.REPEAT_MODE_OFF -> androidx.media3.common.Player.REPEAT_MODE_ALL
+                                                            androidx.media3.common.Player.REPEAT_MODE_ALL -> androidx.media3.common.Player.REPEAT_MODE_ONE
+                                                            else -> androidx.media3.common.Player.REPEAT_MODE_OFF
+                                                        }
+                                                        it.repeatMode = nextMode
+                                                        repeatMode = nextMode
+                                                    }
+                                                }) {
+                                                    Icon(Icons.Default.Repeat, contentDescription = "Wiederholung umschalten", tint = if (repeatMode != 0) Color(0xFF1ED760) else Color.LightGray)
+                                                }
+                                                if (repeatMode != 0) {
+                                                    Text(if (repeatMode == 1) "1" else "All", color = Color(0xFF1ED760), fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 3.dp, bottom = 3.dp))
                                                 }
                                             }
                                         }
                                     }
-                                    Spacer(Modifier.height(5.dp))
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Spacer(Modifier.weight(1f))
+                                        Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                                IconButton(onClick = {
+                                                    (if (audiobookMode) audiobookController else controller)?.let { p ->
+                                                        p.seekTo((p.currentPosition - 15_000L).coerceAtLeast(0L))
+                                                    }
+                                                }) {
+                                                    Icon(Icons.Default.FastRewind, contentDescription = "15 Sekunden zurück", tint = Color.White, modifier = Modifier.size(27.dp))
+                                                }
+                                                Text("15 sec", color = Color.LightGray, fontSize = 9.sp)
+                                            }
+                                        }
+                                        Box(Modifier.weight(1.2f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                            IconButton(onClick = { showSleepTimer = true }) {
+                                                Icon(Icons.Default.AccessTime, contentDescription = "Sleeptimer", tint = Color.White, modifier = Modifier.size(25.dp))
+                                            }
+                                        }
+                                        Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                                IconButton(onClick = {
+                                                    (if (audiobookMode) audiobookController else controller)?.let { p ->
+                                                        val end = p.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+                                                        p.seekTo((p.currentPosition + 15_000L).coerceAtMost(end))
+                                                    }
+                                                }) {
+                                                    Icon(Icons.Default.FastForward, contentDescription = "15 Sekunden vor", tint = Color.White, modifier = Modifier.size(27.dp))
+                                                }
+                                                Text("15 sec", color = Color.LightGray, fontSize = 9.sp)
+                                            }
+                                        }
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                    if (queueIndices.isNotEmpty()) {
+                                        LazyColumn(
+                                            Modifier.fillMaxWidth().weight(1f).padding(top = 10.dp),
+                                            contentPadding = PaddingValues(bottom = 18.dp)
+                                        ) {
+                                            itemsIndexed(queueIndices) { _, mediaIndex ->
+                                                val window = queuePlayer!!.currentTimeline.getWindow(mediaIndex, androidx.media3.common.Timeline.Window())
+                                                val metadata = window.mediaItem.mediaMetadata
+                                                val title = metadata.title?.toString() ?: "Titel ${mediaIndex + 1}"
+                                                val subtitle = listOfNotNull(metadata.artist?.toString(), metadata.albumTitle?.toString()).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+                                                val selected = mediaIndex == queuePlayer.currentMediaItemIndex
+                                                Row(
+                                                    Modifier.fillMaxWidth()
+                                                        .background(if (selected) Color(0xFF203C2B) else Color(0xFF171F1A), RoundedCornerShape(12.dp))
+                                                        .padding(start = 14.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+                                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                                ) {
+                                                    Row(Modifier.weight(1f).clickable {
+                                                            if (queuePlayer.playbackState == Player.STATE_IDLE) queuePlayer.prepare()
+                                                            queuePlayer.seekTo(mediaIndex, 0L)
+                                                            queuePlayer.play()
+                                                        }.padding(vertical = 6.dp),
+                                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                        Icon(if (selected) Icons.Default.PlayArrow else if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = if (selected) Color(0xFF1ED760) else Color.LightGray, modifier = Modifier.size(20.dp))
+                                                        Spacer(Modifier.width(12.dp))
+                                                        Column(Modifier.weight(1f)) {
+                                                            Text(title, color = if (selected) Color(0xFF1ED760) else Color.White, maxLines = 1, style = MaterialTheme.typography.bodyLarge)
+                                                            if (subtitle.isNotBlank()) Text(subtitle, color = Color.LightGray, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                                                        }
+                                                    }
+                                                    if (!audiobookMode) {
+                                                        val playlistTrack = musicIndex.tracksById[window.mediaItem.mediaId]
+                                                        if (playlistTrack != null) {
+                                                            IconButton(onClick = { selectedTrackForPlaylist = playlistTrack }) {
+                                                                Icon(Icons.Default.QueueMusic, contentDescription = "Titel zu Playlist hinzufügen", tint = Color(0xFF1ED760))
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                Spacer(Modifier.height(5.dp))
+                                            }
+                                        }
+                                    }
                                 }
+                                Spacer(Modifier.height(6.dp))
                             }
-                        }
                     }
-                    Spacer(Modifier.height(6.dp))
-                }
-            }
-        }
     }
+        }
     if (offlineError != null) {
         AlertDialog(
             onDismissRequest = { offlineError = null },
