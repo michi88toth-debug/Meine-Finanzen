@@ -1959,7 +1959,11 @@ fun PlayerScreen() {
                                             .padding(start = 14.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
                                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                                     ) {
-                                        Row(Modifier.weight(1f).clickable {\n                                                if (queuePlayer.playbackState == Player.STATE_IDLE) queuePlayer.prepare()\n                                                queuePlayer.seekTo(mediaIndex, 0L)\n                                                queuePlayer.play()\n                                            }.padding(vertical = 6.dp),
+                                        Row(Modifier.weight(1f).clickable {
+                                                if (queuePlayer.playbackState == Player.STATE_IDLE) queuePlayer.prepare()
+                                                queuePlayer.seekTo(mediaIndex, 0L)
+                                                queuePlayer.play()
+                                            }.padding(vertical = 6.dp),
                                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                             Icon(if (selected) Icons.Default.PlayArrow else if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = if (selected) Color(0xFF1ED760) else Color.LightGray, modifier = Modifier.size(20.dp))
                                             Spacer(Modifier.width(12.dp))
