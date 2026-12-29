@@ -693,6 +693,7 @@ fun PlayerScreen() {
             stopOtherPlayer(false)
             player.setMediaItems(media, start, 0L)
             player.prepare()
+            player.seekTo(start, 0L)
             player.playWhenReady = true
             player.play()
             recordRecentArtist(artist)
@@ -716,8 +717,9 @@ fun PlayerScreen() {
             }
             if (controller !== player) return@launch
             stopOtherPlayer(false)
-            player.setMediaItems(media, start, 0)
+            player.setMediaItems(media, start, 0L)
             player.prepare()
+            player.seekTo(start, 0L)
             player.play()
             current = selected.name.substringAfterLast(" · ")
             recordRecentArtist(artistOf(selected))
@@ -759,6 +761,7 @@ fun PlayerScreen() {
             stopOtherPlayer(true)
             p.setMediaItems(media, start, positionMs.coerceAtLeast(0L))
             p.prepare()
+            p.seekTo(start, positionMs.coerceAtLeast(0L))
             p.play()
             status = "Hörbuch wird fortgesetzt …"
         }
@@ -808,7 +811,7 @@ fun PlayerScreen() {
                 MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(metadata).build()
             }
             if (controller !== player) return@launch
-            stopOtherPlayer(false); player.setMediaItems(media, 0, 0); player.prepare(); player.play()
+            stopOtherPlayer(false); player.setMediaItems(media, 0, 0L); player.prepare(); player.seekTo(0, 0L); player.play()
             current = selectedTrack.name.substringAfterLast(" · ")
             recordRecentArtist(artist)
             recentTracks = (listOf(selectedTrack.id) + recentTracks.filter { it != selectedTrack.id }).take(12)
@@ -835,6 +838,7 @@ fun PlayerScreen() {
             stopOtherPlayer(false)
             player.setMediaItems(media, start, 0L)
             player.prepare()
+            player.seekTo(start, 0L)
             player.playWhenReady = true
             player.play()
             current = selectedTrack.name.substringAfterLast(" · ")
