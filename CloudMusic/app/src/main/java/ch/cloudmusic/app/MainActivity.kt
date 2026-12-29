@@ -1706,7 +1706,7 @@ fun PlayerScreen() {
                                         tracksInFolder.forEach { track ->
                                             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
                                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                                Row(Modifier.weight(1f).clickable { playCloud(cloudTracks.indexOfFirst { it.id == track.id }) }.padding(vertical = 10.dp),
+                                                Row(Modifier.weight(1f).clickable { playMusicFolderTrack(selectedPath, track) }.padding(vertical = 10.dp),
                                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                                     Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
                                                     Spacer(Modifier.width(12.dp))
@@ -1959,7 +1959,7 @@ fun PlayerScreen() {
                                             .padding(start = 14.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
                                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                                     ) {
-                                        Row(Modifier.weight(1f).clickable { queuePlayer.seekTo(mediaIndex, 0L) }.padding(vertical = 6.dp),
+                                        Row(Modifier.weight(1f).clickable {\n                                                if (queuePlayer.playbackState == Player.STATE_IDLE) queuePlayer.prepare()\n                                                queuePlayer.seekTo(mediaIndex, 0L)\n                                                queuePlayer.play()\n                                            }.padding(vertical = 6.dp),
                                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                             Icon(if (selected) Icons.Default.PlayArrow else if (audiobookMode) Icons.Default.Headphones else Icons.Default.MusicNote, null, tint = if (selected) Color(0xFF1ED760) else Color.LightGray, modifier = Modifier.size(20.dp))
                                             Spacer(Modifier.width(12.dp))
