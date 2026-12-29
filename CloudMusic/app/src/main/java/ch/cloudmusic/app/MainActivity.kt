@@ -1199,8 +1199,8 @@ fun PlayerScreen() {
                     }
                 }
                 if (selectedMusicFolder != null && !audiobookMode) {
-                    // Open every selected music folder as its own full page, matching artist/album detail pages.
                     val selectedPath = selectedMusicFolder!!
+                    val folderName = selectedPath.substringAfterLast("/")
                     val folderPaths = musicIndex.folderPaths
                     val prefix = "$selectedPath/"
                     val childFolders = remember(folderPaths, selectedPath) {
@@ -1208,90 +1208,81 @@ fun PlayerScreen() {
                             .mapNotNull { path -> path.removePrefix(prefix).substringBefore("/").takeIf { it.isNotBlank() } }
                             .distinct().sortedBy { it.lowercase() }
                     }
-                    val tracksInFolder = musicIndex.tracksByFolder[selectedPath].orEmpty()
+                    val tracksInFolder = musicIndex.tracksByFolder[selectedPath].orEmpty().sortedBy { it.name.lowercase() }
                     val descendantTracks = musicIndex.tracksByFolderTree[selectedPath].orEmpty()
+                    val folderOfflineKey = "music_folder:" + selectedPath
+                    val hasSubfolders = childFolders.isNotEmpty()
                     Column(Modifier.weight(1f).fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Text(selectedPath.substringAfterLast("/"), color = Color(0xFF1ED760), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), maxLines = 1)
-                            val folderOfflineKey = "music_folder:" + selectedPath
-                            IconButton(enabled = offlineBusyKey == null && descendantTracks.isNotEmpty(), onClick = { toggleOfflineCollection(folderOfflineKey, "music_folder", selectedPath.substringAfterLast("/"), descendantTracks) }) {
+                            Text(if (hasSubfolders) "Ordner" else "Album", color = Color.LightGray)
+                            Spacer(Modifier.weight(1f))
+                            IconButton(
+                                enabled = offlineBusyKey == null && descendantTracks.isNotEmpty(),
+                                onClick = { toggleOfflineCollection(folderOfflineKey, "music_folder", folderName, descendantTracks) }
+                            ) {
                                 if (offlineBusyKey == folderOfflineKey) {
                                     Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF1ED760))
                                         Text("${offlineProgress.first}/${offlineProgress.second}", fontSize = 8.sp, color = Color.White)
                                     }
-                                } else Icon(if (offlineStorage.isSaved(folderOfflineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline, contentDescription = if (offlineStorage.isSaved(folderOfflineKey)) "Ordner offline entfernen" else "Ordner herunterladen", tint = Color(0xFF1ED760))
+                                } else {
+                                    Icon(
+                                        if (offlineStorage.isSaved(folderOfflineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline,
+                                        contentDescription = if (offlineStorage.isSaved(folderOfflineKey)) "Ordner offline entfernen" else "Ordner herunterladen",
+                                        tint = Color(0xFF1ED760)
+                                    )
+                                }
                             }
                         }
-                        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 112.dp)) {
-                            Column(Modifier.fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                Spacer(Modifier.height(10.dp))
-                                Surface(Modifier.size(176.dp), shape = CircleShape, color = Color(0xFF1B2922)) {
+                        if (hasSubfolders) {
+                            // Ordner mit Unterordnern verwenden exakt die Künstlerseiten-Struktur.
+                            Column(
+                                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 112.dp),
+                                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                            ) {
+                                Surface(Modifier.size(150.dp), shape = CircleShape, color = Color(0xFF1B2922)) {
                                     Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                        Icon(Icons.Default.Folder, contentDescription = "Ordner", tint = Color(0xFF1ED760), modifier = Modifier.size(88.dp))
+                                        Icon(Icons.Default.Folder, contentDescription = "Ordner", tint = Color(0xFF1ED760), modifier = Modifier.size(76.dp))
                                     }
                                 }
                                 Spacer(Modifier.height(14.dp))
-                                Text(selectedPath.substringAfterLast("/"), color = Color.White, style = MaterialTheme.typography.headlineSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                Spacer(Modifier.height(4.dp))
-                                Text("${descendantTracks.size} Titel", color = Color.LightGray, style = MaterialTheme.typography.titleMedium)
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    Spacer(Modifier.weight(1f))
-                                    // Offline control remains in the page header above.
+                                Text(folderName, color = Color.White, style = MaterialTheme.typography.headlineLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                Text("${childFolders.size} Ordner · ${descendantTracks.size} Titel", color = Color.LightGray)
+                                Spacer(Modifier.height(18.dp))
+                                Button(
+                                    onClick = { playMusicFolderTrack(selectedPath, descendantTracks.firstOrNull() ?: return@Button) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = descendantTracks.isNotEmpty()
+                                ) {
+                                    Icon(Icons.Default.Shuffle, null)
+                                    Text("  Alle Titel zufällig abspielen")
                                 }
-                            }
-                            if (childFolders.isNotEmpty()) {
+                                Spacer(Modifier.height(14.dp))
                                 Row(
-                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 9.dp),
+                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
                                     childFolders.forEach { folder ->
                                         val childPath = "$selectedPath/$folder"
-                                        val childTracks = musicIndex.tracksByFolderTree[childPath].orEmpty()
-                                        val childOfflineKey = "music_folder:" + childPath
                                         val matchingArtist = musicIndex.artists.firstOrNull { it.equals(folder, true) }
                                         val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
-                                        Column(Modifier.width(112.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                            Box(Modifier.size(94.dp)) {
-                                                if (artistImage != null && artistImage.exists() && artistImage.length() > 0L) {
-                                                    ArtworkImage(artistImage, Modifier.fillMaxSize().clickable { selectedMusicFolder = childPath }, CircleShape, folder.take(1).uppercase())
-                                                } else {
-                                                    Surface(Modifier.fillMaxSize().clickable { selectedMusicFolder = childPath }, color = Color(0xFF1B2922), shape = CircleShape) {
-                                                        Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                                            Icon(Icons.Default.Folder, contentDescription = "Ordner $folder", tint = Color(0xFF1ED760), modifier = Modifier.size(42.dp))
-                                                        }
-                                                    }
-                                                }
-                                                Surface(
-                                                    Modifier.align(androidx.compose.ui.Alignment.TopEnd),
-                                                    color = Color(0xDD101A14),
-                                                    shape = CircleShape
-                                                ) {
-                                                    IconButton(
-                                                        modifier = Modifier.size(30.dp),
-                                                        enabled = offlineBusyKey == null && childTracks.isNotEmpty(),
-                                                        onClick = { toggleOfflineCollection(childOfflineKey, "music_folder", folder, childTracks) }
-                                                    ) {
-                                                        if (offlineBusyKey == childOfflineKey) {
-                                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF1ED760))
-                                                        } else {
-                                                            Icon(
-                                                                if (offlineStorage.isSaved(childOfflineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline,
-                                                                contentDescription = if (offlineStorage.isSaved(childOfflineKey)) "Unterordner offline entfernen" else "Unterordner herunterladen",
-                                                                tint = Color(0xFF1ED760),
-                                                                modifier = Modifier.size(18.dp)
-                                                            )
-                                                        }
+                                        Column(
+                                            Modifier.width(112.dp).clickable { selectedMusicFolder = childPath },
+                                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                                        ) {
+                                            if (artistImage != null && artistImage.exists() && artistImage.length() > 0L) {
+                                                ArtworkImage(artistImage, Modifier.size(94.dp), CircleShape, folder.take(1).uppercase())
+                                            } else {
+                                                Surface(Modifier.size(94.dp), shape = CircleShape, color = Color(0xFF1B2922)) {
+                                                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                                        Icon(Icons.Default.Folder, contentDescription = "Ordner $folder", tint = Color(0xFF1ED760), modifier = Modifier.size(42.dp))
                                                     }
                                                 }
                                             }
                                             Spacer(Modifier.height(7.dp))
                                             Text(
-                                                folder,
-                                                color = Color.White,
-                                                modifier = Modifier.fillMaxWidth().height(54.dp).clickable { selectedMusicFolder = childPath },
-                                                maxLines = 3,
-                                                minLines = 3,
+                                                folder, color = Color.White, modifier = Modifier.height(54.dp),
+                                                maxLines = 3, minLines = 3,
                                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -1300,14 +1291,40 @@ fun PlayerScreen() {
                                     }
                                 }
                             }
-                            if (tracksInFolder.isNotEmpty()) {
-                                val firstTrack = tracksInFolder.first()
-                                val artist = artistOf(firstTrack)
-                                val album = albumOf(firstTrack)
-                                tracksInFolder.forEach { track ->
-                                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        Row(Modifier.weight(1f).clickable { playMusicFolderTrack(selectedPath, track) }.padding(vertical = 10.dp),
-                                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        } else {
+                            // Ordner mit Titeln verwenden exakt die Albumseiten-Struktur.
+                            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                                item {
+                                    Column(Modifier.fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                        Spacer(Modifier.height(10.dp))
+                                        val firstTrack = tracksInFolder.firstOrNull()
+                                        val folderArtist = firstTrack?.let { artistOf(it) }.orEmpty()
+                                        val folderAlbum = firstTrack?.let { albumOf(it) }.orEmpty()
+                                        val folderArtwork = if (folderArtist.isNotBlank() && folderAlbum.isNotBlank()) artworkManager.albumFile(folderArtist, folderAlbum) else null
+                                        if (folderArtwork != null && folderArtwork.exists() && folderArtwork.length() > 0L) {
+                                            ArtworkImage(folderArtwork, Modifier.size(176.dp), CircleShape, "♪")
+                                        } else {
+                                            Surface(Modifier.size(176.dp), shape = CircleShape, color = Color(0xFF1B2922)) {
+                                                Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                                    Icon(Icons.Default.Folder, contentDescription = "Ordner", tint = Color(0xFF1ED760), modifier = Modifier.size(88.dp))
+                                                }
+                                            }
+                                        }
+                                        Spacer(Modifier.height(14.dp))
+                                        Text(folderName, color = Color.White, style = MaterialTheme.typography.headlineSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                        Spacer(Modifier.height(4.dp))
+                                        Text("${tracksInFolder.size} Titel", color = Color.LightGray, style = MaterialTheme.typography.titleMedium)
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Spacer(Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                                itemsIndexed(tracksInFolder) { _, track ->
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Row(
+                                            Modifier.weight(1f).clickable { playMusicFolderTrack(selectedPath, track) }.padding(10.dp),
+                                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                        ) {
                                             Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
                                             Spacer(Modifier.width(12.dp))
                                             Text(track.name.substringAfterLast(" · "), color = Color.White, maxLines = 2)
@@ -1321,8 +1338,9 @@ fun PlayerScreen() {
                                         }
                                     }
                                 }
-                            } else if (childFolders.isEmpty()) {
-                                Text("In diesem Ordner wurden keine Titel gefunden.", color = Color.LightGray, modifier = Modifier.padding(12.dp))
+                                if (tracksInFolder.isEmpty()) {
+                                    item { Text("In diesem Ordner wurden keine Titel gefunden.", color = Color.LightGray, modifier = Modifier.padding(12.dp)) }
+                                }
                             }
                         }
                     }
