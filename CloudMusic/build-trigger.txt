@@ -2,3 +2,4 @@ Trigger Android APK build for playback URL refresh fix
 Commit: 126632f4b4084ce9e9d988fc3861c22c4013b652
 Rebuild for exact artist-style folder pages and album-style track folders
 Unify offline download icon styling across all screens
+Move album offline icon to top header row
