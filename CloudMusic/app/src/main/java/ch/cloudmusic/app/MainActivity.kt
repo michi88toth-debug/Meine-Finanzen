@@ -787,8 +787,11 @@ fun PlayerScreen() {
                 .build()
         }
         stopOtherPlayer(false)
+        player.stop()
+        player.clearMediaItems()
         player.setMediaItems(media, start, 0L)
         player.prepare()
+        player.playWhenReady = true
         player.play()
         current = selectedTrack.name.substringAfterLast(" · ")
         recordRecentArtist(artistOf(selectedTrack))
