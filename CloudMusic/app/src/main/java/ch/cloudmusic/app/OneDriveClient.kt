@@ -125,7 +125,7 @@ class OneDriveClient(private val context: Context) {
             .apply()
     }
 
-    suspend fun listFolders(folderId: String? = null, forceRefresh: Boolean = false): List<CloudFolder> = withContext(Dispatchers.IO) {
+    suspend fun listFolders(folderId: String? = null, forceRefresh: Boolean = false, prefetchChildren: Boolean = true): List<CloudFolder> = withContext(Dispatchers.IO) {
         if (!forceRefresh) readCachedFolders(folderId)?.let { return@withContext it }
         val access = validAccessToken()
         val url = if (folderId == null) "https://graph.microsoft.com/v1.0/me/drive/root/children?%24top=200"
@@ -143,14 +143,14 @@ class OneDriveClient(private val context: Context) {
         }
         result.sortedBy { it.name.lowercase() }.also {
             saveCachedFolders(folderId, it)
-            prefetchFolderChildren(it)
+            if (prefetchChildren) prefetchFolderChildren(it)
         }
     }
 
     // Warm the next level in the background so opening a subfolder can use local metadata.
     fun prefetchFolderChildren(folders: List<CloudFolder>) {
         folders.take(16).forEach { folder ->
-            prefetchScope.launch { runCatching { listFolders(folder.id) } }
+            prefetchScope.launch { runCatching { listFolders(folder.id, prefetchChildren = false) } }
         }
     }
 
