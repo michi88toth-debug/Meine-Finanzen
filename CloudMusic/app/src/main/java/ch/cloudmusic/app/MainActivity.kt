@@ -1484,7 +1484,7 @@ fun PlayerScreen() {
                             Text("OFFLINE VERFÜGBAR", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
                             if (visibleOffline.isEmpty()) Text("Noch keine Downloads gespeichert.", color = Color.LightGray)
                             visibleOffline.forEach { saved ->
-                                Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp), color = Color(0xFF1B241E), shape = RoundedCornerShape(14.dp)) {
+                                Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp), color = Color(0xFF1B241E), shape = RoundedCornerShape(24.dp)) {
                                     Row(Modifier.padding(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f).clickable {
                                             when (saved.kind) {
