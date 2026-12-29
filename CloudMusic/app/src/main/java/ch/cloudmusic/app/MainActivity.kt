@@ -1354,13 +1354,6 @@ fun PlayerScreen() {
                                 }) { Icon(if (favoriteArtists.any { it.equals(artist, true) }) Icons.Default.Star else Icons.Default.StarBorder, "Künstlerfavorit", tint = Color(0xFFFFD54F)) }
                             } else {
                                 val albumKey = artist + "|||" + selectedArtistAlbum.orEmpty()
-                                OfflineDownloadButton(
-                                    enabled = offlineBusyKey == null,
-                                    busy = offlineBusyKey == "music_album:" + albumKey,
-                                    progress = offlineProgress,
-                                    contentDescription = "Album offline speichern",
-                                    onClick = { toggleOfflineCollection("music_album:" + albumKey, "music_album", artist + " · " + selectedArtistAlbum.orEmpty(), selectedAlbumTracks) }
-                                )
                                 IconButton(onClick = {
                                     favoriteAlbums = if (favoriteAlbums.contains(albumKey)) favoriteAlbums - albumKey else favoriteAlbums + albumKey
                                     ctx.getSharedPreferences("cm_settings", 0).edit().putStringSet("favorite_albums", favoriteAlbums).apply()
@@ -1398,6 +1391,17 @@ fun PlayerScreen() {
                                         Text(album, color = Color.White, style = MaterialTheme.typography.headlineSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                         Spacer(Modifier.height(4.dp))
                                         Text(artist, color = Color.LightGray, style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Spacer(Modifier.weight(1f))
+                                        val offlineKey = "music_album:" + artist + "|||" + album
+                                        OfflineDownloadButton(
+                                            enabled = offlineBusyKey == null,
+                                            busy = offlineBusyKey == offlineKey,
+                                            progress = offlineProgress,
+                                            contentDescription = "Album offline speichern",
+                                            onClick = { toggleOfflineCollection(offlineKey, "music_album", artist + " · " + album, tracks) }
+                                        )
                                     }
                                 }
                                 itemsIndexed(tracks) { _, track ->
