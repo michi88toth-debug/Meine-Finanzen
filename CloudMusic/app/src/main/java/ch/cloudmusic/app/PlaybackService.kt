@@ -53,7 +53,10 @@ private class OneDriveUrlRefreshHandler(context: android.content.Context, privat
             val wasPlaying = player.playWhenReady
             val now = android.os.SystemClock.elapsedRealtime()
             if (!refreshingIds.add(itemId)) return
-            if (now - (lastRefreshAttemptAt[itemId] ?: Long.MIN_VALUE) < 2_000L) {
+            val lastAttempt = lastRefreshAttemptAt[itemId]
+            // Avoid subtracting Long.MIN_VALUE: that overflows and blocks the
+            // very first refresh attempt for every track.
+            if (lastAttempt != null && now - lastAttempt < 2_000L) {
                 refreshingIds.remove(itemId)
                 return
             }
