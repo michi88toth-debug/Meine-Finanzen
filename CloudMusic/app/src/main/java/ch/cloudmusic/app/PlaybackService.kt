@@ -163,7 +163,7 @@ class PlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         // Keep the next playlist item ready before the current track ends.
-        p.setPreloadConfiguration(ExoPlayer.PreloadConfiguration(15_000_000L))
+        p.setPreloadConfiguration(ExoPlayer.PreloadConfiguration(20_000_000L))
         player = p
         persistentState = PersistentPlayerState(this, "cm_music_player_state", p)
         urlRefreshHandler = OneDriveUrlRefreshHandler(this, p)
