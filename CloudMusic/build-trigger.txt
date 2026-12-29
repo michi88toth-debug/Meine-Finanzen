@@ -3,3 +3,4 @@ Commit: 126632f4b4084ce9e9d988fc3861c22c4013b652
 Rebuild for exact artist-style folder pages and album-style track folders
 Unify offline download icon styling across all screens
 Move album offline icon to top header row
+Place album offline icon below album metadata as shown in screenshot
