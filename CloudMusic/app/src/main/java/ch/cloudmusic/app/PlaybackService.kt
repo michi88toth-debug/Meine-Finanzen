@@ -146,6 +146,8 @@ class PlaybackService : MediaLibraryService() {
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .build()
+        // Keep the next playlist item ready before the current track ends.
+        p.setPreloadConfiguration(Player.PreloadConfiguration(5_000_000L))
         player = p
         persistentState = PersistentPlayerState(this, "cm_music_player_state", p)
         urlRefreshHandler = OneDriveUrlRefreshHandler(this, p)
@@ -373,6 +375,8 @@ class AudiobookPlaybackService : MediaLibraryService() {
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .build()
+        // Keep the next playlist item ready before the current track ends.
+        p.setPreloadConfiguration(Player.PreloadConfiguration(5_000_000L))
         player = p
         // Attach URL recovery before restoring a queue: restore() calls prepare(), which can
         // immediately fail when a cached OneDrive download URL expired while the app was closed.
