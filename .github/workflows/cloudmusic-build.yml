@@ -75,3 +75,5 @@ jobs:
 # Rebuild after making crash diagnostics dismissible without resetting local data
 
 # Rebuild after restoring folder and expanded-player tap-to-play actions
+
+# Rebuild after correcting expanded player handler formatting
