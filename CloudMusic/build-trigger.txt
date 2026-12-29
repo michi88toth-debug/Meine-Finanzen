@@ -1,1 +1,2 @@
-Trigger Android APK build for commit a7b23c5f8e456a557cb2b55504f87ac01fd1f65d
+Trigger Android APK build for playback URL refresh fix
+Commit: 126632f4b4084ce9e9d988fc3861c22c4013b652
