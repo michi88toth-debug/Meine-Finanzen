@@ -80,3 +80,5 @@ jobs:
 # Rebuild after correcting expanded player handler formatting
 
 # Rebuild after fixing album and folder playback start and adding player error reporting
+
+# Rebuild with consistent circular artwork for folders and albums
