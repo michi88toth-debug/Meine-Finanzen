@@ -1206,64 +1206,68 @@ fun PlayerScreen() {
                                 }
                             }
                             if (childFolders.isNotEmpty()) {
-                                childFolders.forEach { folder ->
-                                    val childPath = "$selectedPath/$folder"
-                                    val childTracks = remember(cloudTracks, childPath) {
-                                        cloudTracks.filter { track ->
-                                            val path = musicFolders(track).joinToString("/")
-                                            path == childPath || path.startsWith("$childPath/")
-                                        }.distinctBy { it.id }
-                                    }
-                                    val childOfflineKey = "music_folder:" + childPath
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 9.dp),
-                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                                    ) {
-                                        Row(
-                                            Modifier.weight(1f).clickable { selectedMusicFolder = childPath },
-                                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                                        ) {
-                                            val matchingArtist = musicIndex.artists.firstOrNull { it.equals(folder, true) }
-                                            val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
-                                            if (artistImage != null && artistImage.exists() && artistImage.length() > 0L) {
-                                                ArtworkImage(artistImage, Modifier.size(68.dp), CircleShape, folder.take(1).uppercase())
-                                            } else {
-                                                Surface(Modifier.size(68.dp), color = Color(0xFF1B2922), shape = CircleShape) {
-                                                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                                        Icon(Icons.Default.Folder, contentDescription = "Ordner $folder", tint = Color(0xFF1ED760), modifier = Modifier.size(38.dp))
+                                Row(
+                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    childFolders.forEach { folder ->
+                                        val childPath = "$selectedPath/$folder"
+                                        val childTracks = remember(cloudTracks, childPath) {
+                                            cloudTracks.filter { track ->
+                                                val path = musicFolders(track).joinToString("/")
+                                                path == childPath || path.startsWith("$childPath/")
+                                            }.distinctBy { it.id }
+                                        }
+                                        val childOfflineKey = "music_folder:" + childPath
+                                        val matchingArtist = musicIndex.artists.firstOrNull { it.equals(folder, true) }
+                                        val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
+                                        Column(Modifier.width(112.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                            Box(Modifier.size(94.dp)) {
+                                                if (artistImage != null && artistImage.exists() && artistImage.length() > 0L) {
+                                                    ArtworkImage(artistImage, Modifier.fillMaxSize().clickable { selectedMusicFolder = childPath }, CircleShape, folder.take(1).uppercase())
+                                                } else {
+                                                    Surface(Modifier.fillMaxSize().clickable { selectedMusicFolder = childPath }, color = Color(0xFF1B2922), shape = CircleShape) {
+                                                        Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                                            Icon(Icons.Default.Folder, contentDescription = "Ordner $folder", tint = Color(0xFF1ED760), modifier = Modifier.size(42.dp))
+                                                        }
+                                                    }
+                                                }
+                                                Surface(
+                                                    Modifier.align(androidx.compose.ui.Alignment.TopEnd),
+                                                    color = Color(0xDD101A14),
+                                                    shape = CircleShape
+                                                ) {
+                                                    IconButton(
+                                                        modifier = Modifier.size(30.dp),
+                                                        enabled = offlineBusyKey == null && childTracks.isNotEmpty(),
+                                                        onClick = { toggleOfflineCollection(childOfflineKey, "music_folder", folder, childTracks) }
+                                                    ) {
+                                                        if (offlineBusyKey == childOfflineKey) {
+                                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF1ED760))
+                                                        } else {
+                                                            Icon(
+                                                                if (offlineStorage.isSaved(childOfflineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline,
+                                                                contentDescription = if (offlineStorage.isSaved(childOfflineKey)) "Unterordner offline entfernen" else "Unterordner herunterladen",
+                                                                tint = Color(0xFF1ED760),
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
-                                            Spacer(Modifier.width(16.dp))
+                                            Spacer(Modifier.height(7.dp))
                                             Text(
                                                 folder,
                                                 color = Color.White,
-                                                modifier = Modifier.weight(1f),
-                                                style = MaterialTheme.typography.titleMedium,
+                                                modifier = Modifier.fillMaxWidth().height(54.dp).clickable { selectedMusicFolder = childPath },
                                                 maxLines = 3,
+                                                minLines = 3,
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                                style = MaterialTheme.typography.bodySmall,
                                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                             )
-                                            Icon(Icons.Default.ChevronRight, contentDescription = "Ordner öffnen", tint = Color.LightGray)
-                                        }
-                                        IconButton(
-                                            enabled = offlineBusyKey == null && childTracks.isNotEmpty(),
-                                            onClick = { toggleOfflineCollection(childOfflineKey, "music_folder", folder, childTracks) }
-                                        ) {
-                                            if (offlineBusyKey == childOfflineKey) {
-                                                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF1ED760))
-                                                    Text("${offlineProgress.first}/${offlineProgress.second}", fontSize = 8.sp, color = Color.White)
-                                                }
-                                            } else {
-                                                Icon(
-                                                    if (offlineStorage.isSaved(childOfflineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline,
-                                                    contentDescription = if (offlineStorage.isSaved(childOfflineKey)) "Unterordner offline entfernen" else "Unterordner herunterladen",
-                                                    tint = Color(0xFF1ED760)
-                                                )
-                                            }
                                         }
                                     }
-                                    Divider(color = Color(0xFF26352B), thickness = 0.7.dp)
                                 }
                             }
                             if (tracksInFolder.isNotEmpty()) {
