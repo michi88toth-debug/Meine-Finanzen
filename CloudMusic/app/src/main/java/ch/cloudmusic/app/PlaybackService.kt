@@ -39,17 +39,25 @@ import org.json.JSONObject
 private class OneDriveUrlRefreshHandler(context: android.content.Context, private val player: ExoPlayer) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val failedUrls = mutableMapOf<String, String>()
+    // A failed signed OneDrive URL must be refreshable again when the user
+    // selects the same track later. A permanent itemId -> URL blacklist made
+    // every subsequent manual retry fail immediately in both players.
+    private val refreshingIds = mutableSetOf<String>()
+    private val lastRefreshAttemptAt = mutableMapOf<String, Long>()
     private val listener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
             val item = player.currentMediaItem ?: return
             val itemId = item.mediaId.takeIf { it.isNotBlank() } ?: return
-            val oldUrl = item.localConfiguration?.uri?.toString() ?: return
-            if (failedUrls[itemId] == oldUrl) return
-            failedUrls[itemId] = oldUrl
             val index = player.currentMediaItemIndex
             val position = player.currentPosition.coerceAtLeast(0L)
             val wasPlaying = player.playWhenReady
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (!refreshingIds.add(itemId)) return
+            if (now - (lastRefreshAttemptAt[itemId] ?: Long.MIN_VALUE) < 2_000L) {
+                refreshingIds.remove(itemId)
+                return
+            }
+            lastRefreshAttemptAt[itemId] = now
             scope.launch {
                 try {
                     val freshUrl = withContext(Dispatchers.IO) {
@@ -60,9 +68,12 @@ private class OneDriveUrlRefreshHandler(context: android.content.Context, privat
                     player.replaceMediaItem(index, refreshedItem)
                     player.seekTo(index, position)
                     player.prepare()
+                    player.playWhenReady = wasPlaying
                     if (wasPlaying) player.play() else player.pause()
                 } catch (_: Exception) {
-                    // Keep the saved queue and position intact; playback can be retried manually.
+                    // Keep the queue and position intact; a later user retry may refresh again.
+                } finally {
+                    refreshingIds.remove(itemId)
                 }
             }
         }
