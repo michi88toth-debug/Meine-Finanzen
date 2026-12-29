@@ -520,6 +520,10 @@ fun PlayerScreen() {
                 override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { syncMetadata() }
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { syncMetadata() }
                 override fun onPlaybackStateChanged(playbackState: Int) { syncMetadata() }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    status = "Wiedergabe fehlgeschlagen: ${error.errorCodeName}"
+                    isPlaying = false
+                }
             }
             active.addListener(listener)
             isPlaying = active.isPlaying
@@ -649,10 +653,19 @@ fun PlayerScreen() {
     fun playArtistAlbumTrack(artist: String, album: String, selectedTrack: CloudTrack) {
         singleTrackDisplay = false
         val tracks = cloudTracks.filter { artistOf(it).equals(artist, true) && albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
-        val start = tracks.indexOfFirst { it.id == selectedTrack.id }.coerceAtLeast(0)
-        val player = controller ?: return
+        val start = tracks.indexOfFirst { it.id == selectedTrack.id }
+        if (start < 0 || tracks.isEmpty()) { status = "Der ausgewählte Albumtitel ist nicht verfügbar."; return }
+        val player = controller ?: run { status = "Player startet noch."; return }
         val media = tracks.map { track -> MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(album).build()).build() }
-        stopOtherPlayer(false); player.setMediaItems(media, start, 0); player.prepare(); player.play(); recordRecentArtist(artist); current = selectedTrack.name.substringAfterLast(" · ")
+        stopOtherPlayer(false)
+        player.stop()
+        player.clearMediaItems()
+        player.setMediaItems(media, start, 0L)
+        player.prepare()
+        player.playWhenReady = true
+        player.play()
+        recordRecentArtist(artist)
+        current = selectedTrack.name.substringAfterLast(" · ")
     }
     fun playPlaylistTrack(playlistName: String, selectedTrackId: String) {
         singleTrackDisplay = false
