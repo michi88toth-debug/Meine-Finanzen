@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -1216,23 +1217,13 @@ fun PlayerScreen() {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text(if (hasSubfolders) "Ordner" else "Album", color = Color.LightGray)
                             Spacer(Modifier.weight(1f))
-                            IconButton(
+                            OfflineDownloadButton(
                                 enabled = offlineBusyKey == null && descendantTracks.isNotEmpty(),
+                                busy = offlineBusyKey == folderOfflineKey,
+                                progress = offlineProgress,
+                                contentDescription = "Ordner offline speichern",
                                 onClick = { toggleOfflineCollection(folderOfflineKey, "music_folder", folderName, descendantTracks) }
-                            ) {
-                                if (offlineBusyKey == folderOfflineKey) {
-                                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF1ED760))
-                                        Text("${offlineProgress.first}/${offlineProgress.second}", fontSize = 8.sp, color = Color.White)
-                                    }
-                                } else {
-                                    Icon(
-                                        if (offlineStorage.isSaved(folderOfflineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline,
-                                        contentDescription = if (offlineStorage.isSaved(folderOfflineKey)) "Ordner offline entfernen" else "Ordner herunterladen",
-                                        tint = Color(0xFF1ED760)
-                                    )
-                                }
-                            }
+                            )
                         }
                         if (hasSubfolders) {
                             // Ordner mit Unterordnern verwenden exakt die Künstlerseiten-Struktur.
@@ -1400,14 +1391,13 @@ fun PlayerScreen() {
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                             Spacer(Modifier.weight(1f))
                                             val offlineKey = "music_album:" + artist + "|||" + album
-                                            IconButton(enabled = offlineBusyKey == null, onClick = { toggleOfflineCollection(offlineKey, "music_album", artist + " · " + album, tracks) }) {
-                                                if (offlineBusyKey == offlineKey) {
-                                                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF1ED760))
-                                                        Text("${offlineProgress.first}/${offlineProgress.second}", fontSize = 8.sp, color = Color.White)
-                                                    }
-                                                } else Icon(if (offlineStorage.isSaved(offlineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline, contentDescription = if (offlineStorage.isSaved(offlineKey)) "Album offline entfernen" else "Album herunterladen", tint = Color(0xFF1ED760))
-                                            }
+                                            OfflineDownloadButton(
+                                                enabled = offlineBusyKey == null,
+                                                busy = offlineBusyKey == offlineKey,
+                                                progress = offlineProgress,
+                                                contentDescription = "Album offline speichern",
+                                                onClick = { toggleOfflineCollection(offlineKey, "music_album", artist + " · " + album, tracks) }
+                                            )
                                         }
                                     }
                                 }
@@ -1514,11 +1504,17 @@ fun PlayerScreen() {
                                             Text(saved.title, color = Color.White)
                                             Text(if (saved.kind == "music_playlist") "Playlist" else if (saved.kind == "audiobook") "Hörbuch" else if (saved.kind == "music_folder") "Ordner" else "Album", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                                         }
-                                        IconButton(enabled = offlineBusyKey == null, onClick = {
-                                            val sourceTracks = if (saved.kind == "audiobook") audiobookTracks else cloudTracks
-                                            val savedTracks = saved.trackIds.mapNotNull { id -> sourceTracks.firstOrNull { it.id == id } }
-                                            toggleOfflineCollection(saved.key, saved.kind, saved.title, savedTracks)
-                                        }) { Icon(Icons.Default.OfflinePin, "Offline-Speicherung entfernen", tint = Color(0xFF1ED760)) }
+                                        OfflineDownloadButton(
+                                            enabled = offlineBusyKey == null,
+                                            busy = offlineBusyKey == saved.key,
+                                            progress = offlineProgress,
+                                            contentDescription = "Offline-Speicherung entfernen",
+                                            onClick = {
+                                                val sourceTracks = if (saved.kind == "audiobook") audiobookTracks else cloudTracks
+                                                val savedTracks = saved.trackIds.mapNotNull { id -> sourceTracks.firstOrNull { it.id == id } }
+                                                toggleOfflineCollection(saved.key, saved.kind, saved.title, savedTracks)
+                                            }
+                                        )
                                     }
                                 }
                             }
@@ -1673,14 +1669,13 @@ fun PlayerScreen() {
                                     Text(playlist, color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                                     val playlistOfflineKey = "music_playlist:" + playlist
                                     val playlistTracks = playlists[playlist].orEmpty().mapNotNull { musicIndex.tracksById[it] }
-                                    IconButton(enabled = offlineBusyKey == null, onClick = { toggleOfflineCollection(playlistOfflineKey, "music_playlist", playlist, playlistTracks) }) {
-                                        if (offlineBusyKey == playlistOfflineKey) {
-                                            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF1ED760))
-                                                Text("${offlineProgress.first}/${offlineProgress.second}", fontSize = 8.sp, color = Color.White)
-                                            }
-                                        } else Icon(if (offlineStorage.isSaved(playlistOfflineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline, contentDescription = if (offlineStorage.isSaved(playlistOfflineKey)) "Playlist offline entfernen" else "Playlist herunterladen", tint = Color(0xFF1ED760))
-                                    }
+                                    OfflineDownloadButton(
+                                        enabled = offlineBusyKey == null,
+                                        busy = offlineBusyKey == playlistOfflineKey,
+                                        progress = offlineProgress,
+                                        contentDescription = "Playlist offline speichern",
+                                        onClick = { toggleOfflineCollection(playlistOfflineKey, "music_playlist", playlist, playlistTracks) }
+                                    )
                                     IconButton(onClick = { renamePlaylistName = playlist; showRenamePlaylist = true }) { Icon(Icons.Default.Edit, "Umbenennen", tint = Color.White) }
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -1848,14 +1843,13 @@ fun PlayerScreen() {
                                                         Text(book.substringAfterLast("/"), color = Color.White)
                                                     }
                                                     val bookOfflineKey = "audiobook:" + book
-                                                    IconButton(enabled = offlineBusyKey == null, onClick = { toggleOfflineCollection(bookOfflineKey, "audiobook", book.substringAfterLast("/"), bookTracks) }) {
-                                                        if (offlineBusyKey == bookOfflineKey) {
-                                                            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF1ED760))
-                                                                Text("${offlineProgress.first}/${offlineProgress.second}", fontSize = 8.sp, color = Color.White)
-                                                            }
-                                                        } else Icon(if (offlineStorage.isSaved(bookOfflineKey)) Icons.Default.OfflinePin else Icons.Default.DownloadForOffline, contentDescription = if (offlineStorage.isSaved(bookOfflineKey)) "Hörbuch offline entfernen" else "Hörbuch herunterladen", tint = Color(0xFF1ED760))
-                                                    }
+                                                    OfflineDownloadButton(
+                                                        enabled = offlineBusyKey == null,
+                                                        busy = offlineBusyKey == bookOfflineKey,
+                                                        progress = offlineProgress,
+                                                        contentDescription = "Hörbuch offline speichern",
+                                                        onClick = { toggleOfflineCollection(bookOfflineKey, "audiobook", book.substringAfterLast("/"), bookTracks) }
+                                                    )
                                                     IconButton(onClick = { favoriteAudiobooks = if (favoriteAudiobooks.contains(book)) favoriteAudiobooks - book else favoriteAudiobooks + book; ctx.getSharedPreferences("cm_audiobooks", 0).edit().putStringSet("favorite_books", favoriteAudiobooks).apply() }) { Icon(if (favoriteAudiobooks.contains(book)) Icons.Default.Star else Icons.Default.StarBorder, "Hörbuchfavorit", tint = Color(0xFFFFD54F)) }
                                                 }
                                             }
@@ -2079,6 +2073,40 @@ fun formatPlaybackTime(milliseconds: Long): String {
     val seconds = totalSeconds % 60L
     return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, seconds)
     else "%d:%02d".format(minutes, seconds)
+}
+
+@Composable
+fun OfflineDownloadButton(
+    enabled: Boolean,
+    busy: Boolean,
+    progress: Pair<Int, Int>,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(40.dp),
+        shape = CircleShape,
+        color = Color(0xFF1ED760)
+    ) {
+        Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+            if (busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.dp,
+                    color = Color(0xFF101411)
+                )
+            } else {
+                Icon(
+                    Icons.Default.Download,
+                    contentDescription = contentDescription,
+                    tint = Color(0xFF101411),
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+    }
 }
 
 @Composable
