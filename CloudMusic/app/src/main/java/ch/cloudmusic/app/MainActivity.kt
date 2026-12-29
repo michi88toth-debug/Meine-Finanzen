@@ -1216,14 +1216,6 @@ fun PlayerScreen() {
                     Column(Modifier.weight(1f).fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text(if (hasSubfolders) "Ordner" else "Album", color = Color.LightGray)
-                            Spacer(Modifier.weight(1f))
-                            OfflineDownloadButton(
-                                enabled = offlineBusyKey == null && descendantTracks.isNotEmpty(),
-                                busy = offlineBusyKey == folderOfflineKey,
-                                progress = offlineProgress,
-                                contentDescription = "Ordner offline speichern",
-                                onClick = { toggleOfflineCollection(folderOfflineKey, "music_folder", folderName, descendantTracks) }
-                            )
                         }
                         if (hasSubfolders) {
                             // Ordner mit Unterordnern verwenden exakt die Künstlerseiten-Struktur.
@@ -1239,6 +1231,16 @@ fun PlayerScreen() {
                                 Spacer(Modifier.height(14.dp))
                                 Text(folderName, color = Color.White, style = MaterialTheme.typography.headlineLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                 Text("${childFolders.size} Ordner · ${descendantTracks.size} Titel", color = Color.LightGray)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Spacer(Modifier.weight(1f))
+                                    OfflineDownloadButton(
+                                        enabled = offlineBusyKey == null && descendantTracks.isNotEmpty(),
+                                        busy = offlineBusyKey == folderOfflineKey,
+                                        progress = offlineProgress,
+                                        contentDescription = "Ordner offline speichern",
+                                        onClick = { toggleOfflineCollection(folderOfflineKey, "music_folder", folderName, descendantTracks) }
+                                    )
+                                }
                                 Spacer(Modifier.height(18.dp))
                                 Button(
                                     onClick = { playMusicFolderTrack(selectedPath, descendantTracks.firstOrNull() ?: return@Button) },
@@ -1307,6 +1309,13 @@ fun PlayerScreen() {
                                         Text("${tracksInFolder.size} Titel", color = Color.LightGray, style = MaterialTheme.typography.titleMedium)
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                             Spacer(Modifier.weight(1f))
+                                            OfflineDownloadButton(
+                                                enabled = offlineBusyKey == null && descendantTracks.isNotEmpty(),
+                                                busy = offlineBusyKey == folderOfflineKey,
+                                                progress = offlineProgress,
+                                                contentDescription = "Ordner offline speichern",
+                                                onClick = { toggleOfflineCollection(folderOfflineKey, "music_folder", folderName, descendantTracks) }
+                                            )
                                         }
                                     }
                                 }
