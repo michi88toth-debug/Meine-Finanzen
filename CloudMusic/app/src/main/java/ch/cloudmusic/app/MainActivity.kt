@@ -654,6 +654,17 @@ fun PlayerScreen() {
         }
         musicIndex = built
     }
+    // OneDrive's @microsoft.graph.downloadUrl is short-lived. Refresh only the
+    // selected online track before preparing playback so an expired cached URL
+    // does not make ExoPlayer wait through failed connection/retry attempts.
+    suspend fun refreshSelectedTrack(track: CloudTrack): CloudTrack {
+        if (offlineStorage.uriFor(track.id) != null) return track
+        return try {
+            track.copy(streamUrl = oneDrive.refreshStreamUrl(track.id))
+        } catch (_: Exception) {
+            track
+        }
+    }
     fun recordRecentArtist(artist: String) {
         recentArtists = (listOf(artist) + recentArtists.filterNot { it.equals(artist, true) }).take(20)
         val json = JSONArray().apply { recentArtists.forEach { put(it) } }
@@ -675,34 +686,43 @@ fun PlayerScreen() {
         val start = tracks.indexOfFirst { it.id == selectedTrack.id }
         if (start < 0 || tracks.isEmpty()) { status = "Der ausgewählte Albumtitel ist nicht verfügbar."; return }
         val player = controller ?: run { status = "Player startet noch."; return }
-        val media = tracks.map { track -> MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(album).build()).build() }
-        stopOtherPlayer(false)
-        // Replace the queue atomically; stop()+clearMediaItems() caused an avoidable
-        // extra player reset before preparing the selected album/folder track.
-        player.setMediaItems(media, start, 0L)
-        player.prepare()
-        player.playWhenReady = true
-        player.play()
-        recordRecentArtist(artist)
-        current = selectedTrack.name.substringAfterLast(" · ")
+        scope.launch {
+            val ready = refreshSelectedTrack(selectedTrack)
+            val queue = tracks.map { if (it.id == selectedTrack.id) ready else it }
+            val media = queue.map { track -> MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(album).build()).build() }
+            if (controller !== player) return@launch
+            stopOtherPlayer(false)
+            player.setMediaItems(media, start, 0L)
+            player.prepare()
+            player.playWhenReady = true
+            player.play()
+            recordRecentArtist(artist)
+            current = selectedTrack.name.substringAfterLast(" · ")
+        }
     }
     fun playPlaylistTrack(playlistName: String, selectedTrackId: String) {
         singleTrackDisplay = false
         val tracks = playlists[playlistName].orEmpty().mapNotNull { musicIndex.tracksById[it] }
         if (tracks.isEmpty()) { status = "Diese Playlist enthält keine verfügbaren Titel."; return }
         val start = tracks.indexOfFirst { it.id == selectedTrackId }.coerceAtLeast(0)
+        val selected = tracks[start]
         val player = controller ?: run { status = "Player startet noch."; return }
-        val media = tracks.map { track ->
-            MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(
-                MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artistOf(track)).setAlbumTitle(albumOf(track)).build()
-            ).build()
+        scope.launch {
+            val ready = refreshSelectedTrack(selected)
+            val queue = tracks.map { if (it.id == selected.id) ready else it }
+            val media = queue.map { track ->
+                MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(
+                    MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artistOf(track)).setAlbumTitle(albumOf(track)).build()
+                ).build()
+            }
+            if (controller !== player) return@launch
+            stopOtherPlayer(false)
+            player.setMediaItems(media, start, 0)
+            player.prepare()
+            player.play()
+            current = selected.name.substringAfterLast(" · ")
+            recordRecentArtist(artistOf(selected))
         }
-        stopOtherPlayer(false)
-        player.setMediaItems(media, start, 0)
-        player.prepare()
-        player.play()
-        current = tracks[start].name.substringAfterLast(" · ")
-        recordRecentArtist(artistOf(tracks[start]))
     }
     fun audiobookParts(track: CloudTrack): List<String> =
         track.name.substringBeforeLast(" · ").split("/").filter { it.isNotBlank() }
@@ -781,15 +801,20 @@ fun PlayerScreen() {
         val selectedTrack = cloudTracks[index]
         val artist = artistOf(selectedTrack)
         val queue = if (continueArtist) listOf(selectedTrack) + cloudTracks.filter { it.id != selectedTrack.id && artistOf(it).equals(artist, true) }.shuffled() else listOf(selectedTrack)
-        val media = queue.map { track ->
-            val metadata = MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artistOf(track)).setAlbumTitle(albumOf(track)).build()
-            MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(metadata).build()
+        scope.launch {
+            val ready = refreshSelectedTrack(selectedTrack)
+            val readyQueue = queue.map { if (it.id == selectedTrack.id) ready else it }
+            val media = readyQueue.map { track ->
+                val metadata = MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artistOf(track)).setAlbumTitle(albumOf(track)).build()
+                MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(metadata).build()
+            }
+            if (controller !== player) return@launch
+            stopOtherPlayer(false); player.setMediaItems(media, 0, 0); player.prepare(); player.play()
+            current = selectedTrack.name.substringAfterLast(" · ")
+            recordRecentArtist(artist)
+            recentTracks = (listOf(selectedTrack.id) + recentTracks.filter { it != selectedTrack.id }).take(12)
+            ctx.getSharedPreferences("cm_settings", 0).edit().putStringSet("recent_tracks", recentTracks.toSet()).apply()
         }
-        stopOtherPlayer(false); player.setMediaItems(media, 0, 0); player.prepare(); player.play()
-        current = selectedTrack.name.substringAfterLast(" · ")
-        recordRecentArtist(artist)
-        recentTracks = (listOf(selectedTrack.id) + recentTracks.filter { it != selectedTrack.id }).take(12)
-        ctx.getSharedPreferences("cm_settings", 0).edit().putStringSet("recent_tracks", recentTracks.toSet()).apply()
     }
 
     fun playMusicFolderTrack(folderPath: String, selectedTrack: CloudTrack) {
@@ -798,21 +823,24 @@ fun PlayerScreen() {
         val folderTracks = musicIndex.tracksByFolder[folderPath].orEmpty()
         if (folderTracks.isEmpty()) { status = "In diesem Ordner wurden keine Titel gefunden."; return }
         val start = folderTracks.indexOfFirst { it.id == selectedTrack.id }.coerceAtLeast(0)
-        val media = folderTracks.map { track ->
-            MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track))
-                .setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · "))
-                    .setArtist(artistOf(track)).setAlbumTitle(albumOf(track)).build())
-                .build()
+        scope.launch {
+            val ready = refreshSelectedTrack(selectedTrack)
+            val queue = folderTracks.map { if (it.id == selectedTrack.id) ready else it }
+            val media = queue.map { track ->
+                MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track))
+                    .setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · "))
+                        .setArtist(artistOf(track)).setAlbumTitle(albumOf(track)).build())
+                    .build()
+            }
+            if (controller !== player) return@launch
+            stopOtherPlayer(false)
+            player.setMediaItems(media, start, 0L)
+            player.prepare()
+            player.playWhenReady = true
+            player.play()
+            current = selectedTrack.name.substringAfterLast(" · ")
+            recordRecentArtist(artistOf(selectedTrack))
         }
-        stopOtherPlayer(false)
-        // Replace the queue atomically; stop()+clearMediaItems() caused an avoidable
-        // extra player reset before preparing the selected album/folder track.
-        player.setMediaItems(media, start, 0L)
-        player.prepare()
-        player.playWhenReady = true
-        player.play()
-        current = selectedTrack.name.substringAfterLast(" · ")
-        recordRecentArtist(artistOf(selectedTrack))
     }
 
     if (selectedArtist != null) { /* artist dialog follows below */ }
