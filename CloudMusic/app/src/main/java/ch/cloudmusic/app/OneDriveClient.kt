@@ -6,6 +6,9 @@ import android.net.Uri
 import android.provider.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.InetAddress
@@ -94,7 +97,36 @@ class OneDriveClient(private val context: Context) {
 
     data class CloudFolder(val id: String, val name: String)
 
-    suspend fun listFolders(folderId: String? = null): List<CloudFolder> = withContext(Dispatchers.IO) {
+    private val folderCachePrefs = context.getSharedPreferences("cm_folder_cache", Context.MODE_PRIVATE)
+    private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val folderCacheTtlMs = 15 * 60 * 1000L
+
+    private fun folderCacheKey(folderId: String?) = folderId ?: "root"
+
+    private fun readCachedFolders(folderId: String?): List<CloudFolder>? {
+        val key = folderCacheKey(folderId)
+        val updated = folderCachePrefs.getLong("updated_$key", 0L)
+        if (updated == 0L || System.currentTimeMillis() - updated > folderCacheTtlMs) return null
+        return try {
+            val array = org.json.JSONArray(folderCachePrefs.getString("folders_$key", "[]") ?: "[]")
+            (0 until array.length()).map { i ->
+                val item = array.getJSONObject(i)
+                CloudFolder(item.getString("id"), item.getString("name"))
+            }
+        } catch (_: Exception) { null }
+    }
+
+    private fun saveCachedFolders(folderId: String?, folders: List<CloudFolder>) {
+        val array = org.json.JSONArray()
+        folders.forEach { array.put(org.json.JSONObject().put("id", it.id).put("name", it.name)) }
+        folderCachePrefs.edit()
+            .putString("folders_${folderCacheKey(folderId)}", array.toString())
+            .putLong("updated_${folderCacheKey(folderId)}", System.currentTimeMillis())
+            .apply()
+    }
+
+    suspend fun listFolders(folderId: String? = null, forceRefresh: Boolean = false): List<CloudFolder> = withContext(Dispatchers.IO) {
+        if (!forceRefresh) readCachedFolders(folderId)?.let { return@withContext it }
         val access = validAccessToken()
         val url = if (folderId == null) "https://graph.microsoft.com/v1.0/me/drive/root/children?%24top=200"
                   else "https://graph.microsoft.com/v1.0/me/drive/items/$folderId/children?%24top=200"
@@ -109,7 +141,17 @@ class OneDriveClient(private val context: Context) {
             }
             next = page.optString("@odata.nextLink").takeIf { it.isNotBlank() && it != "null" }
         }
-        result.sortedBy { it.name.lowercase() }
+        result.sortedBy { it.name.lowercase() }.also {
+            saveCachedFolders(folderId, it)
+            prefetchFolderChildren(it)
+        }
+    }
+
+    // Warm the next level in the background so opening a subfolder can use local metadata.
+    fun prefetchFolderChildren(folders: List<CloudFolder>) {
+        folders.take(16).forEach { folder ->
+            prefetchScope.launch { runCatching { listFolders(folder.id) } }
+        }
     }
 
     suspend fun loadTracks(folderId: String, folderName: String, onProgress: (Int) -> Unit = {}): List<CloudTrack> = withContext(Dispatchers.IO) {
