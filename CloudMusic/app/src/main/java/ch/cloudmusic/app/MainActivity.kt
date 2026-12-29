@@ -615,7 +615,10 @@ fun PlayerScreen() {
         val artists: List<String> = emptyList(),
         val tracksById: Map<String, CloudTrack> = emptyMap(),
         val tracksByArtist: Map<String, List<CloudTrack>> = emptyMap(),
-        val albumEntries: List<Pair<String, String>> = emptyList()
+        val albumEntries: List<Pair<String, String>> = emptyList(),
+        val folderPaths: List<String> = emptyList(),
+        val tracksByFolder: Map<String, List<CloudTrack>> = emptyMap(),
+        val tracksByFolderTree: Map<String, List<CloudTrack>> = emptyMap()
     )
     var musicIndex by remember { mutableStateOf(MusicIndex()) }
     LaunchedEffect(cloudTracks) {
@@ -626,11 +629,27 @@ fun PlayerScreen() {
                 tracks.asSequence().map { albumOf(it) }.filter { it.isNotBlank() }
                     .distinct().map { artist to it }.toList()
             }.sortedBy { it.second.lowercase() }
+            val exactFolders = linkedMapOf<String, MutableList<CloudTrack>>()
+            val folderTrees = linkedMapOf<String, MutableList<CloudTrack>>()
+            snapshot.forEach { track ->
+                val parts = musicFolders(track)
+                if (parts.isNotEmpty()) {
+                    val fullPath = parts.joinToString("/")
+                    exactFolders.getOrPut(fullPath) { mutableListOf() }.add(track)
+                    for (depth in 1..parts.size) {
+                        val prefix = parts.take(depth).joinToString("/")
+                        folderTrees.getOrPut(prefix) { mutableListOf() }.add(track)
+                    }
+                }
+            }
             MusicIndex(
                 artists = byArtist.keys.sortedBy { it.lowercase() },
                 tracksById = snapshot.associateBy { it.id },
                 tracksByArtist = byArtist,
-                albumEntries = albumPairs
+                albumEntries = albumPairs,
+                folderPaths = exactFolders.keys.sortedBy { it.lowercase() },
+                tracksByFolder = exactFolders.mapValues { (_, tracks) -> tracks.sortedBy { it.name.lowercase() } },
+                tracksByFolderTree = folderTrees.mapValues { (_, tracks) -> tracks.distinctBy { it.id } }
             )
         }
         musicIndex = built
@@ -645,14 +664,14 @@ fun PlayerScreen() {
     }
     fun playArtistRandom(artist: String) {
         singleTrackDisplay = false
-        val matches = cloudTracks.filter { artistOf(it).equals(artist, true) }.shuffled()
+        val matches = musicIndex.tracksByArtist[artist].orEmpty().shuffled()
         val player = controller ?: return
         val media = matches.map { track -> MediaItem.Builder().setMediaId(track.id).setUri(offlineUri(track)).setMediaMetadata(MediaMetadata.Builder().setTitle(track.name.substringAfterLast(" · ")).setArtist(artist).setAlbumTitle(albumOf(track)).build()).build() }
         stopOtherPlayer(false); player.setMediaItems(media); player.prepare(); player.play(); recordRecentArtist(artist); current = "Zufallswiedergabe · " + artist; selectedArtist = null
     }
     fun playArtistAlbumTrack(artist: String, album: String, selectedTrack: CloudTrack) {
         singleTrackDisplay = false
-        val tracks = cloudTracks.filter { artistOf(it).equals(artist, true) && albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
+        val tracks = musicIndex.tracksByArtist[artist].orEmpty().filter { albumOf(it).equals(album, true) }.sortedBy { it.name.lowercase() }
         val start = tracks.indexOfFirst { it.id == selectedTrack.id }
         if (start < 0 || tracks.isEmpty()) { status = "Der ausgewählte Albumtitel ist nicht verfügbar."; return }
         val player = controller ?: run { status = "Player startet noch."; return }
@@ -776,8 +795,7 @@ fun PlayerScreen() {
     fun playMusicFolderTrack(folderPath: String, selectedTrack: CloudTrack) {
         singleTrackDisplay = false
         val player = controller ?: run { status = "Player startet noch."; return }
-        val folderTracks = cloudTracks.filter { musicFolders(it).joinToString("/") == folderPath }
-            .sortedBy { it.name.lowercase() }
+        val folderTracks = musicIndex.tracksByFolder[folderPath].orEmpty()
         if (folderTracks.isEmpty()) { status = "In diesem Ordner wurden keine Titel gefunden."; return }
         val start = folderTracks.indexOfFirst { it.id == selectedTrack.id }.coerceAtLeast(0)
         val media = folderTracks.map { track ->
@@ -1157,24 +1175,15 @@ fun PlayerScreen() {
                 if (selectedMusicFolder != null && !audiobookMode) {
                     // Open every selected music folder as its own full page, matching artist/album detail pages.
                     val selectedPath = selectedMusicFolder!!
-                    val folderPaths = remember(cloudTracks) {
-                        cloudTracks.map { musicFolders(it).joinToString("/") }.filter { it.isNotBlank() }.distinct()
-                    }
+                    val folderPaths = musicIndex.folderPaths
                     val prefix = "$selectedPath/"
                     val childFolders = remember(folderPaths, selectedPath) {
                         folderPaths.filter { it.startsWith(prefix) }
                             .mapNotNull { path -> path.removePrefix(prefix).substringBefore("/").takeIf { it.isNotBlank() } }
                             .distinct().sortedBy { it.lowercase() }
                     }
-                    val tracksInFolder = remember(cloudTracks, selectedPath) {
-                        cloudTracks.filter { musicFolders(it).joinToString("/") == selectedPath }.sortedBy { it.name.lowercase() }
-                    }
-                    val descendantTracks = remember(cloudTracks, selectedPath) {
-                        cloudTracks.filter { track ->
-                            val path = musicFolders(track).joinToString("/")
-                            path == selectedPath || path.startsWith("$selectedPath/")
-                        }.distinctBy { it.id }
-                    }
+                    val tracksInFolder = musicIndex.tracksByFolder[selectedPath].orEmpty()
+                    val descendantTracks = musicIndex.tracksByFolderTree[selectedPath].orEmpty()
                     Column(Modifier.weight(1f).fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text(selectedPath.substringAfterLast("/"), color = Color(0xFF1ED760), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), maxLines = 1)
@@ -1212,12 +1221,7 @@ fun PlayerScreen() {
                                 ) {
                                     childFolders.forEach { folder ->
                                         val childPath = "$selectedPath/$folder"
-                                        val childTracks = remember(cloudTracks, childPath) {
-                                            cloudTracks.filter { track ->
-                                                val path = musicFolders(track).joinToString("/")
-                                                path == childPath || path.startsWith("$childPath/")
-                                            }.distinctBy { it.id }
-                                        }
+                                        val childTracks = musicIndex.tracksByFolderTree[childPath].orEmpty()
                                         val childOfflineKey = "music_folder:" + childPath
                                         val matchingArtist = musicIndex.artists.firstOrNull { it.equals(folder, true) }
                                         val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
@@ -1466,7 +1470,11 @@ fun PlayerScreen() {
                                             Text(saved.title, color = Color.White)
                                             Text(if (saved.kind == "music_playlist") "Playlist" else if (saved.kind == "audiobook") "Hörbuch" else if (saved.kind == "music_folder") "Ordner" else "Album", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                                         }
-                                        IconButton(enabled = offlineBusyKey == null, onClick = { scope.launch { offlineStorage.remove(saved.key); refreshOfflineCollections() } }) { Icon(Icons.Default.Delete, "Offline-Download entfernen", tint = Color(0xFFFF6B6B)) }
+                                        IconButton(enabled = offlineBusyKey == null, onClick = {
+                                            val sourceTracks = if (saved.kind == "audiobook") audiobookTracks else cloudTracks
+                                            val savedTracks = saved.trackIds.mapNotNull { id -> sourceTracks.firstOrNull { it.id == id } }
+                                            toggleOfflineCollection(saved.key, saved.kind, saved.title, savedTracks)
+                                        }) { Icon(Icons.Default.OfflinePin, "Offline-Speicherung entfernen", tint = Color(0xFF1ED760)) }
                                     }
                                 }
                             }
@@ -1666,19 +1674,14 @@ fun PlayerScreen() {
                                 // Browse the actual OneDrive folder hierarchy using the relative paths
                                 // already stored on each scanned CloudTrack.
                                 val selectedPath = selectedMusicFolder.orEmpty()
-                                val folderPaths = remember(cloudTracks) {
-                                    cloudTracks.map { musicFolders(it).joinToString("/") }.filter { it.isNotBlank() }.distinct()
-                                }
+                                val folderPaths = musicIndex.folderPaths
                                 val prefix = if (selectedPath.isBlank()) "" else "$selectedPath/"
                                 val childFolders = remember(folderPaths, selectedPath) {
                                     folderPaths.filter { it.startsWith(prefix) && it != selectedPath }
                                         .mapNotNull { path -> path.removePrefix(prefix).substringBefore("/").takeIf { it.isNotBlank() } }
                                         .distinct().sortedBy { it.lowercase() }
                                 }
-                                val tracksInFolder = remember(cloudTracks, selectedPath) {
-                                    if (selectedPath.isBlank()) emptyList()
-                                    else cloudTracks.filter { musicFolders(it).joinToString("/") == selectedPath }.sortedBy { it.name.lowercase() }
-                                }
+                                val tracksInFolder = musicIndex.tracksByFolder[selectedPath].orEmpty()
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Text(if (selectedPath.isBlank()) "ORDNER" else selectedPath.substringAfterLast("/").uppercase(),
                                         color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
