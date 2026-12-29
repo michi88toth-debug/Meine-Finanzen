@@ -78,6 +78,9 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -740,18 +743,22 @@ fun PlayerScreen() {
         val start = group.indexOfFirst { it.id == selectedTrackId }.coerceAtLeast(0)
         val p = audiobookController ?: run { status = "Hörbuchplayer verbindet sich noch."; return }
         scope.launch {
-            // OneDrive download URLs expire. Refresh the chapter being resumed before playback,
-            // rather than waiting for an HTTP playback error after the user presses Continue.
-            val selected = group[start]
-            val freshSelected = if (offlineStorage.uriFor(selected.id) == null) {
-                try {
-                    selected.copy(streamUrl = oneDrive.refreshStreamUrl(selected.id))
-                } catch (e: Exception) {
-                    status = "OneDrive-Link konnte nicht erneuert werden: ${e.message ?: "Verbindung prüfen"}"
-                    selected
-                }
-            } else selected
-            val readyGroup = group.map { if (it.id == selected.id) freshSelected else it }
+            // Refresh the selected chapter and the next chapters together. ExoPlayer can
+            // then preload playable URLs instead of discovering an expired OneDrive URL
+            // only when the next chapter is due.
+            val readyGroup = coroutineScope {
+                group.mapIndexed { index, item ->
+                    async(Dispatchers.IO) {
+                        val distance = index - start
+                        if (distance in 0..3 && offlineStorage.uriFor(item.id) == null) {
+                            runCatching { item.copy(streamUrl = oneDrive.refreshStreamUrl(item.id)) }.getOrDefault(item)
+                        } else item
+                    }
+                }.awaitAll()
+            }
+            if (readyGroup[start].streamUrl == group[start].streamUrl && offlineStorage.uriFor(group[start].id) == null) {
+                status = "OneDrive-Link konnte nicht erneuert werden. Wiedergabe wird mit dem gespeicherten Link versucht."
+            }
             val media = readyGroup.map { item ->
                 MediaItem.Builder().setMediaId(item.id).setUri(offlineUri(item))
                     .setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringAfterLast(" · "))
