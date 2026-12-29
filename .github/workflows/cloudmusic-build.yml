@@ -82,3 +82,5 @@ jobs:
 # Rebuild after fixing album and folder playback start and adding player error reporting
 
 # Rebuild with consistent circular artwork for folders and albums
+
+# Rebuild after correcting first OneDrive URL refresh and refreshing selected tracks
