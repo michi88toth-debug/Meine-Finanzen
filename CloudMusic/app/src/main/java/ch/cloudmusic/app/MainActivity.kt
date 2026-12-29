@@ -657,13 +657,11 @@ fun PlayerScreen() {
     // OneDrive download URLs are short-lived. Refresh the selected online
     // track before prepare(), so ExoPlayer never spends seconds retrying an
     // expired URL. Offline tracks remain fully local and need no network call.
-    suspend fun refreshSelectedTrack(track: CloudTrack): CloudTrack {
+    // Start with the cached download URL immediately. If it has expired,
+    // PlaybackService refreshes it after the first playback error and retries.
+    fun refreshSelectedTrack(track: CloudTrack): CloudTrack {
         if (offlineStorage.uriFor(track.id) != null) return track
-        return try {
-            track.copy(streamUrl = oneDrive.refreshStreamUrl(track.id))
-        } catch (_: Exception) {
-            track
-        }
+        return track
     }
     fun recordRecentArtist(artist: String) {
         recentArtists = (listOf(artist) + recentArtists.filterNot { it.equals(artist, true) }).take(20)
