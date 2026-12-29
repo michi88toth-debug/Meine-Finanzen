@@ -1,3 +1,4 @@
+# Rebuild after switching subfolder cards to horizontal album-style scrolling
 # Rebuild trigger for the latest Tothify Android Auto and album UI updates
 # Rebuild requested for latest Tothify library changes
 name: CloudMusic Android APK
