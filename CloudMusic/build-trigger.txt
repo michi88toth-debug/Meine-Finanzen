@@ -5,3 +5,4 @@ Unify offline download icon styling across all screens
 Move album offline icon to top header row
 Place album offline icon below album metadata as shown in screenshot
 Align folder offline icon with album screenshot position
+Restart previously played selected tracks from position zero
