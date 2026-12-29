@@ -73,3 +73,5 @@ jobs:
 # Rebuild after stabilizing all horizontal rows and reducing artwork memory usage
 
 # Rebuild after making crash diagnostics dismissible without resetting local data
+
+# Rebuild after restoring folder and expanded-player tap-to-play actions
