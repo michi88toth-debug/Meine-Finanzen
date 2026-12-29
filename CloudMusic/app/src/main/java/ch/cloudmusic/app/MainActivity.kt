@@ -1928,7 +1928,7 @@ fun PlayerScreen() {
                         decor.systemUiVisibility and android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
                 }
             }
-            Surface(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.navigationBars).windowInsetsPadding(WindowInsets.statusBars), color = Color(0xFF101411)) {
+            Surface(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.statusBars).padding(bottom = 48.dp), color = Color(0xFF101411)) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
                     Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.weight(1f, fill = true), verticalArrangement = Arrangement.Center) {
                         Surface(Modifier.size(118.dp).padding(6.dp), shape = RoundedCornerShape(24.dp), color = Color(0xFF1B3028)) {
@@ -2045,7 +2045,7 @@ fun PlayerScreen() {
                         }
                         if (queueIndices.isNotEmpty()) {
                             LazyColumn(
-                                Modifier.fillMaxWidth().weight(1f).padding(top = 10.dp).navigationBarsPadding(),
+                                Modifier.fillMaxWidth().weight(1f).padding(top = 10.dp),
                                 contentPadding = PaddingValues(bottom = 18.dp)
                             ) {
                                 itemsIndexed(queueIndices) { _, mediaIndex ->
