@@ -222,7 +222,7 @@ fun PlayerScreen() {
     var homeTab by remember { mutableIntStateOf(0) }
     LaunchedEffect(activityResumeVersion, homeTab) {
         folderRowState.scrollToItem(0)
-        playlistRowState.scrollTo(0)
+        playlistRowState.scrollToItem(0)
         artistRowState.scrollToItem(0)
         recentArtistsRowState.scrollTo(0)
         favoriteArtistsRowState.scrollTo(0)
