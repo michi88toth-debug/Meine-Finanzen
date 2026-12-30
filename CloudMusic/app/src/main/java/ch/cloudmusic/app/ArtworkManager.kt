@@ -35,6 +35,47 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
+object ArtworkDiagnostics {
+    private val events = java.util.Collections.synchronizedList(mutableListOf<String>())
+    private val matchCount = java.util.concurrent.atomic.AtomicLong(0)
+    private val imageCount = java.util.concurrent.atomic.AtomicLong(0)
+    private val slowMatchCount = java.util.concurrent.atomic.AtomicLong(0)
+    private val slowImageCount = java.util.concurrent.atomic.AtomicLong(0)
+
+    fun recordMatch(kind: String, elapsedMs: Long, detail: String) {
+        matchCount.incrementAndGet()
+        if (elapsedMs >= 5L) slowMatchCount.incrementAndGet()
+        events.add("MATCH $kind: ${elapsedMs}ms · $detail")
+        trim()
+    }
+
+    fun recordImage(elapsedMs: Long, cacheHit: Boolean, exists: Boolean, file: String) {
+        imageCount.incrementAndGet()
+        if (elapsedMs >= 5L) slowImageCount.incrementAndGet()
+        events.add("BILD ${elapsedMs}ms · Cache: ${if (cacheHit) "Treffer" else "kein Treffer"} · Datei: ${if (exists) "vorhanden" else "fehlt"} · $file")
+        trim()
+    }
+
+    @Synchronized private fun trim() {
+        while (events.size > 80) events.removeAt(0)
+    }
+
+    fun snapshot(): String = buildString {
+        appendLine("CloudMusic – Bilddiagnose")
+        appendLine("Suchvorgänge: ${matchCount.get()} (davon ≥5 ms: ${slowMatchCount.get()})")
+        appendLine("Bild-Ladevorgänge: ${imageCount.get()} (davon ≥5 ms: ${slowImageCount.get()})")
+        appendLine()
+        val copy = synchronized(events) { events.toList() }
+        if (copy.isEmpty()) append("Noch keine Messwerte. Öffne zuerst die Ordnerübersicht und einige Ordner.")
+        else copy.takeLast(50).forEach { appendLine(it) }
+    }
+
+    fun reset() {
+        synchronized(events) { events.clear() }
+        matchCount.set(0); imageCount.set(0); slowMatchCount.set(0); slowImageCount.set(0)
+    }
+}
+
 class ArtworkManager(context: Context) {
     private val root = File(context.filesDir, "artwork").apply { mkdirs() }
     private val releaseDateFile = File(context.filesDir, "album_release_dates.json")
@@ -348,7 +389,7 @@ class ArtworkManager(context: Context) {
         ensureArtistIndex(artists)
         val result = artistIndex[wanted] ?: artists.firstOrNull { matchScore(it, name) >= 0.82 }
         val elapsedMs = (System.nanoTime() - started) / 1_000_000
-        if (elapsedMs >= 5) Log.d("CloudMusicArtwork", "MATCH_ARTIST name=$name items=${artists.size} ms=$elapsedMs found=${result != null}")
+        ArtworkDiagnostics.recordMatch("Interpret", elapsedMs, "Einträge: ${artists.size} · Treffer: ${result != null} · $name")
         return result
     }
 
@@ -365,7 +406,7 @@ class ArtworkManager(context: Context) {
             .filter { it.second >= 0.82 }
             .maxByOrNull { it.second }?.first
         val elapsedMs = (System.nanoTime() - started) / 1_000_000
-        if (elapsedMs >= 5) Log.d("CloudMusicArtwork", "MATCH_ALBUM name=$name items=${albums.size} ms=$elapsedMs found=${result != null}")
+        ArtworkDiagnostics.recordMatch("Album", elapsedMs, "Einträge: ${albums.size} · Treffer: ${result != null} · $name")
         return result
     }
 
@@ -569,7 +610,7 @@ fun ArtworkImage(file: File, modifier: Modifier, shape: Shape, fallback: String)
             catch (_: OutOfMemoryError) { null }
         }
         val elapsedMs = (System.nanoTime() - started) / 1_000_000
-        if (elapsedMs >= 5) Log.d("CloudMusicArtwork", "IMAGE_LOAD file=${file.name} cacheHit=$cacheHit ms=$elapsedMs exists=${file.isFile}")
+        ArtworkDiagnostics.recordImage(elapsedMs, cacheHit, file.isFile, file.name)
     }
     val currentBitmap = bitmap
     Surface(modifier = modifier, shape = shape, color = Color(0xFF294B36)) {
