@@ -8,9 +8,8 @@ name: CloudMusic Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ cloudmusic ]
+    branches: [ main, cloudmusic ]
     paths:
-      - 'CloudMusic/**'
       - '.github/workflows/cloudmusic-build.yml'
 jobs:
   build:
