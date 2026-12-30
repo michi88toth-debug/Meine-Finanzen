@@ -351,6 +351,7 @@ class ArtworkManager(context: Context) {
         val threeQuestionMarks = Regex("""(?i)^\s*die\s+drei\s+(?:fragezeichen|\?{3})(?=$|\s*[-–—|:]?\s*[\(\[]?\s*(?:folge|episode|nr\.?|nummer)\b)""")
         if (threeQuestionMarks.containsMatchIn(compact)) return "Die drei ???"
         return compact
+            .replace(Regex("""^\s*\d{1,4}\s*[-–—|.:)]\s*"""), "")
             .replace(Regex("""(?i)\s*[-–—|:]?\s*(?:folge|episode|nr\.?|nummer)\s*#?\s*\d+.*$"""), "")
             .trim().trimEnd('-', '–', '—', '|', ':').trim()
             .ifBlank { compact }
@@ -383,6 +384,8 @@ class ArtworkManager(context: Context) {
         .digest(value.trim().lowercase().toByteArray()).take(12).joinToString("") { "%02x".format(it) }
     private fun searchVariants(value: String): List<String> {
         val cleaned = value
+            // Remove leading series/episode numbers, e.g. "006 - Title".
+            .replace(Regex("""^\s*\d{1,4}\s*[-–—|.:)]\s*"""), "")
             // Remove bracketed release years, e.g. (1998), [2024].
             .replace(Regex("""\s*[\(\[\{（【]\s*(?:19|20)\d{2}\s*[\)\]\}）】]"""), " ")
             // Remove edition/remaster qualifiers when they are written in brackets.
