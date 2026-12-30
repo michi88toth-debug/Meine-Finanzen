@@ -24,6 +24,14 @@ jobs:
       CLOUDMUSIC_KEYSTORE_BASE64: ${{ secrets.CLOUDMUSIC_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: workflow-host
+      - name: Check out standalone CloudMusic project
+        uses: actions/checkout@v4
+        with:
+          repository: michi88toth-debug/CloudMusic
+          ref: main
+          path: CloudMusic
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
