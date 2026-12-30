@@ -25,6 +25,8 @@ private data class CarTrack(val id: String, val name: String, val url: String) {
     val album: String get() = path.substringAfterLast("/")
 }
 
+private data class CarResume(val bookKey: String, val trackId: String, val volumeKey: String, val positionMs: Long, val updatedAt: Long)
+
 @OptIn(UnstableApi::class)
 internal class TothifyCarLibrary(private val context: Context, private val audiobooks: Boolean) :
     MediaLibraryService.MediaLibrarySession.Callback {
@@ -41,6 +43,24 @@ internal class TothifyCarLibrary(private val context: Context, private val audio
         } catch (_: Exception) { emptyList() }
     }
 
+    private fun resumes(): List<CarResume> {
+        if (!audiobooks) return emptyList()
+        return try {
+            val raw = context.getSharedPreferences("cm_audiobooks", Context.MODE_PRIVATE)
+                .getString("recent_books", "[]") ?: "[]"
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { i ->
+                val item = array.optJSONObject(i) ?: return@mapNotNull null
+                val trackId = item.optString("trackId")
+                if (trackId.isBlank()) return@mapNotNull null
+                CarResume(item.optString("bookKey"), trackId, item.optString("volumeKey"),
+                    item.optLong("positionMs").coerceAtLeast(0L), item.optLong("updatedAt"))
+            }.filter { it.positionMs > 0L }
+                .distinctBy { it.bookKey }
+                .sortedByDescending { it.updatedAt }
+        } catch (_: Exception) { emptyList() }
+    }
+
     private fun key(value: String): String = Uri.encode(value)
     private fun folder(id: String, title: String): MediaItem =
         MediaItem.Builder().setMediaId(id).setMediaMetadata(
@@ -48,44 +68,67 @@ internal class TothifyCarLibrary(private val context: Context, private val audio
                 .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build()
         ).build()
 
-    private fun playable(track: CarTrack): MediaItem =
-        MediaItem.Builder().setMediaId(track.id).setUri(Uri.parse(track.url)).setMediaMetadata(
+    private fun playable(track: CarTrack, resumePosition: Long = 0L): MediaItem {
+        val builder = MediaItem.Builder().setMediaId(track.id).setUri(Uri.parse(track.url)).setMediaMetadata(
             MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album)
                 .setIsBrowsable(false).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build()
-        ).build()
+        )
+        if (resumePosition > 0L) {
+            builder.setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder().setStartPositionMs(resumePosition).build()
+            )
+        }
+        return builder.build()
+    }
 
-    private fun root(): MediaItem = folder(ROOT, "Tothify")
+    private fun root(): MediaItem = folder(ROOT, "CloudMusic")
 
     private fun children(parentId: String): List<MediaItem> {
         val all = tracks
         if (audiobooks) {
-            if (parentId == ROOT) return listOf(folder("books", "Hörbücher"), folder("folders", "Ordner"), folder("all_books", "Alle Kapitel"))
+            if (parentId == ROOT) return listOf(folder("books", "Hörbücher"), folder("resume", "Fortsetzen"))
+            if (parentId == "resume") {
+                val byId = all.associateBy { it.id }
+                return resumes().mapNotNull { resume ->
+                    val track = byId[resume.trackId] ?: return@mapNotNull null
+                    val label = resume.bookKey.ifBlank { track.album }
+                    val subtitle = resume.volumeKey.ifBlank { track.artist }
+                    val item = playable(track, resume.positionMs)
+                    item.buildUpon().setMediaId("resume:" + key(resume.trackId))
+                        .setMediaMetadata(item.mediaMetadata.buildUpon()
+                            .setTitle(label + " · " + subtitle + " – " + track.title)
+                            .setIsBrowsable(false).setIsPlayable(true).build()).build()
+                }
+            }
+            if (parentId == "books") {
+                return all.map { it.album }.filter { it.isNotBlank() }.distinct().sortedBy { it.lowercase() }
+                    .map { folder("book:" + key(it), it) }
+            }
+            if (parentId.startsWith("book:")) {
+                val book = Uri.decode(parentId.removePrefix("book:"))
+                return all.filter { it.album == book }.map { it.artist }.filter { it.isNotBlank() }
+                    .distinct().sortedBy { it.lowercase() }
+                    .map { folder("volume:" + key(book) + ":" + key(it), it) }
+            }
+            if (parentId.startsWith("volume:")) {
+                val parts = parentId.removePrefix("volume:").split(":", limit = 2)
+                if (parts.size != 2) return emptyList()
+                val book = Uri.decode(parts[0]); val volume = Uri.decode(parts[1])
+                return all.filter { it.album == book && it.artist == volume }
+                    .sortedBy { it.name.lowercase() }.map(::playable)
+            }
             if (parentId == "folders") return directoryChildren("", all)
             if (parentId.startsWith("dir:")) return directoryChildren(Uri.decode(parentId.removePrefix("dir:")), all)
-            if (parentId == "books") {
-                return all.map { it.album }.distinct().sortedBy { it.lowercase() }
-                    .map { folder("book:${key(it)}", it) }
-            }
-            if (parentId == "all_books") return all.sortedBy { it.name.lowercase() }.map(::playable)
-            if (parentId.startsWith("book:")) {
-                val name = Uri.decode(parentId.removePrefix("book:"))
-                return all.filter { it.album == name }.sortedBy { it.name.lowercase() }.map(::playable)
-            }
             return emptyList()
         }
 
         if (parentId == ROOT) return listOf(
             folder("artists", "Künstler"),
-            folder("albums", "Alben"),
-            folder("playlists", "Playlists"),
             folder("folders", "Ordner"),
-            folder("all_tracks", "Alle Titel")
+            folder("playlists", "Playlists")
         )
-        if (parentId == "artists") return all.map { it.artist }.distinct().sortedBy { it.lowercase() }
-            .map { folder("artist:${key(it)}", it) }
-        if (parentId == "albums") return all.map { it.artist to it.album }.distinct()
-            .sortedWith(compareBy({ it.second.lowercase() }, { it.first.lowercase() }))
-            .map { (artist, album) -> folder("album:${key(artist)}:${key(album)}", "$album · $artist") }
+        if (parentId == "artists") return all.map { it.artist }.filter { it.isNotBlank() }.distinct().sortedBy { it.lowercase() }
+            .map { folder("artist:" + key(it), it) }
         if (parentId == "folders") return directoryChildren("", all)
         if (parentId.startsWith("dir:")) return directoryChildren(Uri.decode(parentId.removePrefix("dir:")), all)
         if (parentId == "playlists") {
@@ -94,15 +137,14 @@ internal class TothifyCarLibrary(private val context: Context, private val audio
                 val array = JSONArray(raw)
                 (0 until array.length()).mapNotNull { i ->
                     val name = array.optJSONObject(i)?.optString("name").orEmpty()
-                    if (name.isBlank()) null else folder("playlist:${key(name)}", name)
+                    if (name.isBlank()) null else folder("playlist:" + key(name), name)
                 }
             } catch (_: Exception) { emptyList() }
         }
-        if (parentId == "all_tracks") return all.sortedBy { it.name.lowercase() }.map(::playable)
         if (parentId.startsWith("artist:")) {
             val artist = Uri.decode(parentId.removePrefix("artist:"))
-            return all.filter { it.artist == artist }.map { it.album }.distinct().sortedBy { it.lowercase() }
-                .map { folder("album:${key(artist)}:${key(it)}", it) }
+            return all.filter { it.artist == artist }.map { it.album }.filter { it.isNotBlank() }.distinct().sortedBy { it.lowercase() }
+                .map { folder("album:" + key(artist) + ":" + key(it), it) }
         }
         if (parentId.startsWith("album:")) {
             val parts = parentId.removePrefix("album:").split(":", limit = 2)
@@ -147,8 +189,18 @@ internal class TothifyCarLibrary(private val context: Context, private val audio
     private fun findItem(mediaId: String): MediaItem? {
         if (mediaId == ROOT) return root()
         val all = tracks
-        val staticNames = mapOf("artists" to "Künstler", "albums" to "Alben", "folders" to "Ordner", "playlists" to "Playlists", "all_tracks" to "Alle Titel", "books" to "Hörbücher", "all_books" to "Alle Kapitel")
-        staticNames[mediaId]?.let { return folder(mediaId, it) }
+        if (mediaId == "artists" || mediaId == "folders" || mediaId == "playlists" ||
+            mediaId == "books" || mediaId == "resume") {
+            val label = mapOf("artists" to "Künstler", "folders" to "Ordner", "playlists" to "Playlists",
+                "books" to "Hörbücher", "resume" to "Fortsetzen")[mediaId] ?: mediaId
+            return folder(mediaId, label)
+        }
+        if (mediaId.startsWith("resume:")) {
+            val id = Uri.decode(mediaId.removePrefix("resume:"))
+            val resume = resumes().firstOrNull { it.trackId == id } ?: return null
+            val track = all.firstOrNull { it.id == id } ?: return null
+            return playable(track, resume.positionMs)
+        }
         if (mediaId.startsWith("dir:")) return folder(mediaId, Uri.decode(mediaId.removePrefix("dir:")).substringAfterLast("/"))
         if (mediaId.startsWith("artist:")) {
             val name = Uri.decode(mediaId.removePrefix("artist:"))
@@ -164,12 +216,16 @@ internal class TothifyCarLibrary(private val context: Context, private val audio
             val name = Uri.decode(mediaId.removePrefix("book:"))
             return if (all.any { it.album == name }) folder(mediaId, name) else null
         }
+        if (mediaId.startsWith("volume:")) {
+            val parts = mediaId.removePrefix("volume:").split(":", limit = 2)
+            if (parts.size != 2) return null
+            val book = Uri.decode(parts[0]); val volume = Uri.decode(parts[1])
+            return if (all.any { it.album == book && it.artist == volume }) folder(mediaId, volume) else null
+        }
         if (mediaId.startsWith("playlist:")) return folder(mediaId, Uri.decode(mediaId.removePrefix("playlist:")))
         return all.firstOrNull { it.id == mediaId }?.let(::playable)
     }
 
-    // Android Auto may send back media IDs without stream URIs when a user
-    // selects a chapter. Resolve those IDs against the local OneDrive index.
     override fun onAddMediaItems(
         session: MediaSession,
         controller: MediaSession.ControllerInfo,
@@ -179,12 +235,10 @@ internal class TothifyCarLibrary(private val context: Context, private val audio
         ioExecutor.execute {
             try {
                 future.set(mediaItems.map { requested ->
-                    if (requested.localConfiguration != null) requested
+                    if (requested.localConfiguration != null && !requested.mediaId.startsWith("resume:")) requested
                     else findItem(requested.mediaId) ?: requested
                 })
-            } catch (_: Exception) {
-                future.set(mediaItems)
-            }
+            } catch (_: Exception) { future.set(mediaItems) }
         }
         return future
     }
