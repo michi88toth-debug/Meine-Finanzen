@@ -465,26 +465,44 @@ class ArtworkManager(context: Context) {
     private fun enc(value: String): String = java.net.URLEncoder.encode(value, "UTF-8")
 }
 
+private object ArtworkBitmapCache {
+    // Small process-wide cache: avoid repeated disk decoding and bound bitmap memory.
+    private val cache = object : android.util.LruCache<String, Bitmap>(4 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+    fun get(key: String): Bitmap? = cache.get(key)
+    fun put(key: String, bitmap: Bitmap) { cache.put(key, bitmap) }
+}
+
 @Composable
 fun ArtworkImage(file: File, modifier: Modifier, shape: Shape, fallback: String) {
+    val path = file.absolutePath
+    val modified = file.lastModified()
     val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
-        initialValue = null,
-        file.absolutePath,
-        file.lastModified()
+        initialValue = null, path, modified
     ) {
         value = withContext(Dispatchers.IO) {
-            if (file.isFile && file.length() > 0L) {
-                try {
+            if (!file.isFile || file.length() <= 0L) null
+            else try {
+                val cacheKey = "$path|$modified|${file.length()}"
+                val cached = ArtworkBitmapCache.get(cacheKey)
+                if (cached != null && !cached.isRecycled) cached.asImageBitmap()
+                else {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(file.absolutePath, bounds)
-                    var sample = 1
-                    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 224) sample *= 2
-                    val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
-                    BitmapFactory.decodeFile(file.absolutePath, options)?.asImageBitmap()
-                } catch (_: OutOfMemoryError) {
-                    null
+                    BitmapFactory.decodeFile(path, bounds)
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null
+                    else {
+                        var sample = 1
+                        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 112) sample *= 2
+                        val options = BitmapFactory.Options().apply {
+                            inSampleSize = sample.coerceAtLeast(1)
+                            inPreferredConfig = Bitmap.Config.RGB_565
+                        }
+                        BitmapFactory.decodeFile(path, options)?.also { ArtworkBitmapCache.put(cacheKey, it) }?.asImageBitmap()
+                    }
                 }
-            } else null
+            } catch (_: Exception) { null }
+            catch (_: OutOfMemoryError) { null }
         }
     }
     val currentBitmap = bitmap
