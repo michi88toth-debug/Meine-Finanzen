@@ -100,7 +100,7 @@ class ArtworkManager(context: Context) {
         suspend fun reportProgress() {
             completed++
             // Avoid forcing a full Compose recomposition for every single image.
-            if (completed % 8 == 0 || completed == total) {
+            if (completed % 8 == 0 && completed < total) {
                 withContext(Dispatchers.Main) { onProgress(completed, total) }
             }
         }
@@ -145,6 +145,8 @@ class ArtworkManager(context: Context) {
             }
         }
         if (releaseDatesChanged) saveReleaseDates()
+        // 100% is published only after all post-processing and file writes are finished.
+        if (total > 0) withContext(Dispatchers.Main) { onProgress(completed, total) }
         Result(artistsAdded, albumsAdded, skipped)
     }
 
@@ -603,11 +605,13 @@ class AudiobookArtworkManager(context: Context) {
                 }
             } finally {
                 completed++
-                if (completed % 8 == 0 || completed == total) {
+                if (completed % 8 == 0 && completed < total) {
                     withContext(Dispatchers.Main) { onProgress(completed, total) }
                 }
             }
         }
+        // Publish 100% only once every book lookup and cover write has returned.
+        if (total > 0) withContext(Dispatchers.Main) { onProgress(completed, total) }
         Result(added, skipped)
     }
 
