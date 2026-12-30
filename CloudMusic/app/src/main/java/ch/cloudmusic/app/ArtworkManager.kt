@@ -176,6 +176,26 @@ class ArtworkManager(context: Context) {
             }
         }
 
+        // iTunes Search API as an additional artist-image source. Use album artwork
+        // only when the returned album belongs to the requested artist.
+        for (candidate in candidates) {
+            val json = getJson("https://itunes.apple.com/search?term=" + enc(candidate) + "&entity=album&limit=25&country=CH")
+                ?: continue
+            val results = json.optJSONArray("results") ?: continue
+            var bestImage: String? = null
+            var bestScore = 0.0
+            for (i in 0 until results.length()) {
+                val item = results.optJSONObject(i) ?: continue
+                val artistScore = matchScore(item.optString("artistName"), candidate)
+                if (artistScore < 0.78) continue
+                val image = item.optString("artworkUrl100")
+                    .replace("100x100bb", "600x600bb")
+                    .takeIf { it.startsWith("https://") } ?: continue
+                if (artistScore > bestScore) { bestScore = artistScore; bestImage = image }
+            }
+            if (bestImage != null) return bestImage
+        }
+
         // Search German Wikipedia first, then English. Only exact title/alias
         // matches are accepted, preventing a vaguely similar result being used.
         for (wiki in listOf("https://de.wikipedia.org", "https://en.wikipedia.org")) {
@@ -251,8 +271,44 @@ class ArtworkManager(context: Context) {
                 }
             }
         }
+        // iTunes is a second album-cover catalogue. Keep the same strict
+        // artist/title scoring so unrelated releases are not selected.
+        for (artistQuery in artists) {
+            for (albumQuery in albums) {
+                val term = "$artistQuery $albumQuery"
+                val json = getJson("https://itunes.apple.com/search?term=" + enc(term) + "&entity=album&limit=30&country=CH")
+                    ?: continue
+                val results = json.optJSONArray("results") ?: continue
+                for (i in 0 until results.length()) {
+                    val item = results.optJSONObject(i) ?: continue
+                    val titleScore = matchScore(item.optString("collectionName"), album)
+                    val artistScore = matchScore(item.optString("artistName"), artist)
+                    if (titleScore < 0.74 || artistScore < 0.72) continue
+                    val score = titleScore * 0.68 + artistScore * 0.32
+                    val image = item.optString("artworkUrl100")
+                        .replace("100x100bb", "600x600bb")
+                        .takeIf { it.startsWith("https://") } ?: continue
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestImage = image
+                        val date = item.optString("releaseDate").take(10)
+                        if (date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) bestDate = date
+                    }
+                }
+            }
+        }
         return bestImage to bestDate
     }
+
+    fun matchingArtist(name: String, artists: List<String>): String? =
+        artists.firstOrNull { matchScore(it, name) >= 0.82 }
+
+    fun matchingAlbum(name: String, albums: List<Pair<String, String>>, artist: String? = null): Pair<String, String>? =
+        albums.asSequence()
+            .filter { artist == null || matchScore(it.first, artist) >= 0.82 }
+            .map { it to matchScore(it.second, name) }
+            .filter { it.second >= 0.82 }
+            .maxByOrNull { it.second }?.first
 
     private fun getJson(url: String): JSONObject? = try {
         val request = Request.Builder().url(url).header("User-Agent", "CloudMusic/0.4").build()
