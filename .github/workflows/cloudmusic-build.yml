@@ -64,6 +64,13 @@ jobs:
           test -s CloudMusic/app/cloudmusic-upload.jks
       - name: Build APK
         run: gradle --no-daemon -p CloudMusic assembleDebug
+      - name: Verify original CloudMusic signing certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="CloudMusic/app/build/outputs/apk/debug/app-debug.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/cloudmusic-signature.txt
+          grep -Fqi "Signer #1 certificate SHA-256 digest: 29ba53dc207d163cc063479717c76c25345e098673c23562e65e27d0fa35c6b4" /tmp/cloudmusic-signature.txt
       - uses: actions/upload-artifact@v4
         with:
           name: CloudMusic-debug-apk
