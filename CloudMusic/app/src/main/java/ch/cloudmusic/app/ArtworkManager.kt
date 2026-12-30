@@ -308,7 +308,6 @@ class ArtworkManager(context: Context) {
     @Volatile private var albumIndexSource: List<Pair<String, String>>? = null
     @Volatile private var albumTitleIndex: Map<String, Pair<String, String>> = emptyMap()
     @Volatile private var albumArtistTitleIndex: Map<String, Pair<String, String>> = emptyMap()
-    private val normalPattern = Regex("[^\\\\p{L}\\\\p{N}]")
 
     @Synchronized
     private fun ensureArtistIndex(artists: List<String>) {
