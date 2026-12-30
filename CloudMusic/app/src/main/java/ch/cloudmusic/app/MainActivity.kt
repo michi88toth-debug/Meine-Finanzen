@@ -1745,17 +1745,19 @@ fun PlayerScreen() {
                                     }) { Text(if (playlistEditMode) "Speichern" else "Bearbeiten", color = Color(0xFF1ED760)) }
                                 }
                                 if (ids.isEmpty()) Text("Diese Playlist ist noch leer.", color = Color.LightGray)
-                                ids.forEachIndexed { index, trackId ->
-                                    val track = musicIndex.tracksById[trackId]
-                                    if (track != null) {
-                                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                            Column(Modifier.weight(1f).clickable { if (!playlistEditMode) playPlaylistTrack(playlist, track.id) }.padding(10.dp)) {
-                                                Text(track.name.substringAfterLast(" · "), color = Color.White)
-                                                Text(artistOf(track) + " · " + albumOf(track), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                                            }
-                                            if (playlistEditMode) {
-                                                IconButton(enabled = index > 0, onClick = { val list = draftPlaylistIds.toMutableList(); val item = list.removeAt(index); list.add(index - 1, item); draftPlaylistIds = list }) { Icon(Icons.Default.ArrowUpward, "Nach oben", tint = if (index > 0) Color.White else Color.DarkGray) }
-                                                IconButton(enabled = index < ids.lastIndex, onClick = { val list = draftPlaylistIds.toMutableList(); val item = list.removeAt(index); list.add(index + 1, item); draftPlaylistIds = list }) { Icon(Icons.Default.ArrowDownward, "Nach unten", tint = if (index < ids.lastIndex) Color.White else Color.DarkGray) }
+                                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    itemsIndexed(ids, key = { _, trackId -> trackId }) { index, trackId ->
+                                        val track = musicIndex.tracksById[trackId]
+                                        if (track != null) {
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                Column(Modifier.weight(1f).clickable { if (!playlistEditMode) playPlaylistTrack(playlist, track.id) }.padding(10.dp)) {
+                                                    Text(track.name.substringAfterLast(" · "), color = Color.White)
+                                                    Text(artistOf(track) + " · " + albumOf(track), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                                }
+                                                if (playlistEditMode) {
+                                                    IconButton(enabled = index > 0, onClick = { val list = draftPlaylistIds.toMutableList(); val item = list.removeAt(index); list.add(index - 1, item); draftPlaylistIds = list }) { Icon(Icons.Default.ArrowUpward, "Nach oben", tint = if (index > 0) Color.White else Color.DarkGray) }
+                                                    IconButton(enabled = index < ids.lastIndex, onClick = { val list = draftPlaylistIds.toMutableList(); val item = list.removeAt(index); list.add(index + 1, item); draftPlaylistIds = list }) { Icon(Icons.Default.ArrowDownward, "Nach unten", tint = if (index < ids.lastIndex) Color.White else Color.DarkGray) }
+                                                }
                                             }
                                         }
                                     }
@@ -1826,20 +1828,22 @@ fun PlayerScreen() {
                                                 Text(artist, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                                             }
                                         }
-                                        tracksInFolder.forEach { track ->
-                                            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
-                                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                                Row(Modifier.weight(1f).clickable { playMusicFolderTrack(selectedPath, track) }.padding(vertical = 10.dp),
+                                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            itemsIndexed(tracksInFolder, key = { _, track -> track.id }) { _, track ->
+                                                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                                                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                                    Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
-                                                    Spacer(Modifier.width(12.dp))
-                                                    Text(track.name.substringAfterLast(" · "), color = Color.White, maxLines = 2)
-                                                }
-                                                Box {
-                                                    var expanded by remember(track.id) { mutableStateOf(false) }
-                                                    IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, "Weitere Optionen", tint = Color.White) }
-                                                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                                                        DropdownMenuItem(text = { Text("Zu Playlist hinzufügen") }, onClick = { expanded = false; selectedTrackForPlaylist = track })
+                                                    Row(Modifier.weight(1f).clickable { playMusicFolderTrack(selectedPath, track) }.padding(vertical = 10.dp),
+                                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                        Icon(Icons.Default.MusicNote, null, tint = Color(0xFF1ED760))
+                                                        Spacer(Modifier.width(12.dp))
+                                                        Text(track.name.substringAfterLast(" · "), color = Color.White, maxLines = 2)
+                                                    }
+                                                    Box {
+                                                        var expanded by remember(track.id) { mutableStateOf(false) }
+                                                        IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, "Weitere Optionen", tint = Color.White) }
+                                                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                                            DropdownMenuItem(text = { Text("Zu Playlist hinzufügen") }, onClick = { expanded = false; selectedTrackForPlaylist = track })
+                                                        }
                                                     }
                                                 }
                                             }
