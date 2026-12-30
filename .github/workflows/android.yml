@@ -84,3 +84,5 @@ jobs:
         with:
           name: CloudMusic-signed-debug-apk
           path: CloudMusic/app/build/outputs/apk/debug/app-debug.apk
+
+# Rebuild CloudMusic from its standalone repository using the original CloudMusic signing key stored here.
