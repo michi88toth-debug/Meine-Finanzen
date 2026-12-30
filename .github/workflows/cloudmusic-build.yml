@@ -108,3 +108,5 @@ jobs:
 # Rebuild after Android Auto library and audiobook resume navigation changes
 
 # Rebuild CloudMusic after audiobook progress and artwork lookup fixes.
+
+# CloudMusic rebuild: Deezer catalogue matching and live audiobook artwork progress 2026-12-30
