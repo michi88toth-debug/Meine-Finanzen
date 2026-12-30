@@ -521,14 +521,16 @@ class AudiobookArtworkManager(context: Context) {
         .callTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    data class Book(val title: String, val author: String)
+    data class Book(val title: String, val author: String, val volumeTitles: List<String> = emptyList())
     data class Result(val added: Int, val skipped: Int)
+    private data class CatalogHit(val title: String, val author: String, val series: String, val cover: String)
 
     fun bookFile(title: String, author: String): File =
         File(root, "${key(author + "|||" + title)}.webp")
 
     suspend fun fillMissing(
         books: List<Book>,
+        forceRefresh: Boolean = false,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }
     ): Result = withContext(Dispatchers.IO) {
         val uniqueBooks = books.distinctBy { key(it.author + "|||" + it.title) }.filter { it.title.isNotBlank() }
@@ -540,10 +542,14 @@ class AudiobookArtworkManager(context: Context) {
         for (book in uniqueBooks) {
             try {
                 val target = bookFile(book.title, book.author)
-                if (target.exists() && target.length() > 0L) skipped++
+                val cached = target.exists() && target.length() > 0L
+                if (cached && !forceRefresh) skipped++
                 else {
-                    val image = searchGoogleBooks(book) ?: searchOpenLibrary(book)
-                    if (image != null && saveSmallWebp(image, target)) added++
+                    // Storytel and BookBeat are searched first. The old image is
+                    // kept unless a credible replacement was downloaded successfully.
+                    val image = searchStorytel(book) ?: searchBookBeat(book)
+                        ?: searchGoogleBooks(book) ?: searchOpenLibrary(book)
+                    if (image != null && saveSmallWebp(image, target)) added++ else skipped++
                 }
             } finally {
                 completed++
@@ -554,6 +560,167 @@ class AudiobookArtworkManager(context: Context) {
     }
 
     // Google Books is a public catalogue search, not an Audible/BookBeat account scraper.
+
+    private fun searchTitles(book: Book): List<String> =
+        (listOf(book.title) + book.volumeTitles)
+            .map { it.replace(Regex("""(?i)\s*[\(\[\{（【]\s*(?:19|20)\d{2}\s*[\)\]\}）】]"""), "").trim() }
+            .filter { it.isNotBlank() && it.any(Char::isLetter) }
+            .distinctBy { normal(it) }.take(3)
+
+    private fun searchStorytel(book: Book): String? {
+        for (title in searchTitles(book)) {
+            val urls = listOf(
+                "https://www.storytel.com/ch/search?query=" + enc(title),
+                "https://www.storytel.com/de/search?query=" + enc(title),
+                "https://www.storytel.de/search?query=" + enc(title),
+                "https://www.storytel.com/search?query=" + enc(title),
+                "https://www.storytel.com/api/search.action?q=" + enc(title)
+            )
+            for (url in urls) {
+                val body = getBody(url) ?: continue
+                val hit = bestCatalogHit(parseCatalogHits(body, "https://www.storytel.com"), book)
+                if (hit != null) return hit
+            }
+        }
+        return null
+    }
+
+    private fun searchBookBeat(book: Book): String? {
+        for (title in searchTitles(book)) {
+            val urls = listOf(
+                "https://www.bookbeat.ch/search?q=" + enc(title),
+                "https://www.bookbeat.com/ch/search?q=" + enc(title),
+                "https://www.bookbeat.com/search?q=" + enc(title),
+                "https://www.bookbeat.de/search?q=" + enc(title)
+            )
+            for (url in urls) {
+                val body = getBody(url) ?: continue
+                val hit = bestCatalogHit(parseCatalogHits(body, "https://www.bookbeat.ch"), book)
+                if (hit != null) return hit
+            }
+        }
+        return null
+    }
+
+    private fun bestCatalogHit(hits: List<CatalogHit>, book: Book): String? {
+        var best: String? = null
+        var bestScore = 0.0
+        for (hit in hits) {
+            if (!hit.cover.startsWith("https://")) continue
+            val titleScore = matchScore(hit.title, book.title)
+            val seriesScore = matchScore(hit.series, book.title)
+            val volumeScore = book.volumeTitles.maxOfOrNull { matchScore(hit.title, it) } ?: 0.0
+            val score = maxOf(titleScore,
+                if (seriesScore >= 0.62) seriesScore * 0.30 + volumeScore * 0.70 else 0.0)
+            val adjusted = if (book.author.isNotBlank() && hit.author.isNotBlank() &&
+                matchScore(hit.author, book.author) >= 0.75) minOf(1.0, score + 0.04) else score
+            if (adjusted >= 0.72 && adjusted > bestScore) {
+                bestScore = adjusted
+                best = hit.cover
+            }
+        }
+        return best
+    }
+
+    private fun parseCatalogHits(body: String, baseUrl: String): List<CatalogHit> {
+        val hits = ArrayList<CatalogHit>()
+        fun parse(json: String) {
+            try { collectCatalogHits(JSONObject(json), hits, 0, baseUrl) } catch (_: Exception) { }
+        }
+        parse(body)
+        if (hits.isNotEmpty()) return hits.distinctBy { normal(it.title) + "|" + it.cover }
+        val scripts = Regex("""(?is)<script[^>]*(?:id=["']__NEXT_DATA__["']|type=["']application/ld\+json["'])[^>]*>(.*?)</script>""")
+        scripts.findAll(body).forEach { parse(it.groupValues[1].trim()) }
+        return hits.distinctBy { normal(it.title) + "|" + it.cover }
+    }
+
+    private fun collectCatalogHits(value: Any?, hits: MutableList<CatalogHit>, depth: Int, baseUrl: String) {
+        if (depth > 18) return
+        when (value) {
+            is JSONObject -> {
+                val title = value.optString("title").ifBlank { value.optString("name") }
+                val cover = catalogCover(value, baseUrl)
+                if (title.isNotBlank() && cover.isNotBlank()) {
+                    val author = value.optString("authorsAsString")
+                        .ifBlank { value.optString("authorName") }
+                        .ifBlank { value.optString("author") }
+                        .ifBlank { catalogNames(value.opt("authors")) }
+                    val series = value.optString("seriesName")
+                        .ifBlank { value.optJSONObject("series")?.optString("name").orEmpty() }
+                    hits.add(CatalogHit(title, author, series, cover))
+                }
+                val keys = value.keys()
+                while (keys.hasNext()) {
+                    val child = value.opt(keys.next())
+                    if (child is JSONObject || child is org.json.JSONArray)
+                        collectCatalogHits(child, hits, depth + 1, baseUrl)
+                }
+            }
+            is org.json.JSONArray -> for (i in 0 until value.length())
+                collectCatalogHits(value.opt(i), hits, depth + 1, baseUrl)
+        }
+    }
+
+    private fun catalogNames(value: Any?): String = when (value) {
+        is String -> value
+        is JSONObject -> value.optString("name")
+        is org.json.JSONArray -> (0 until value.length()).mapNotNull { i ->
+            val item = value.opt(i)
+            when (item) {
+                is String -> item
+                is JSONObject -> item.optString("name").takeIf { it.isNotBlank() }
+                else -> null
+            }
+        }.joinToString(" ")
+        else -> ""
+    }
+
+    private fun catalogCover(item: JSONObject, baseUrl: String): String {
+        for (name in listOf("largeCover", "coverUrl", "coverURL", "imageUrl", "imageURL", "coverImageUrl", "thumbnail", "image")) {
+            val raw = when (val value = item.opt(name)) {
+                is String -> value
+                is JSONObject -> value.optString("url").ifBlank { value.optString("src") }
+                else -> ""
+            }
+            normalizeCatalogUrl(raw, baseUrl).takeIf { it.isNotBlank() }?.let { return it }
+        }
+        val cover = item.opt("cover")
+        if (cover is String) return normalizeCatalogUrl(cover, baseUrl)
+        if (cover is JSONObject) {
+            val sizes = cover.optJSONArray("sizes")
+            if (sizes != null) {
+                var bestUrl = ""
+                var bestWidth = -1
+                for (i in 0 until sizes.length()) {
+                    val size = sizes.optJSONObject(i) ?: continue
+                    val url = normalizeCatalogUrl(size.optString("url"), baseUrl)
+                    val width = size.optInt("width")
+                    if (url.isNotBlank() && width >= bestWidth) { bestWidth = width; bestUrl = url }
+                }
+                if (bestUrl.isNotBlank()) return bestUrl
+            }
+            return normalizeCatalogUrl(cover.optString("url").ifBlank { cover.optString("src") }, baseUrl)
+        }
+        return ""
+    }
+
+    private fun normalizeCatalogUrl(raw: String, baseUrl: String): String = when {
+        raw.startsWith("https://") -> raw
+        raw.startsWith("//") -> "https:" + raw
+        raw.startsWith("/") -> baseUrl.trimEnd('/') + raw
+        else -> ""
+    }
+
+    private fun getBody(url: String): String? = try {
+        val request = Request.Builder().url(url)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
+            .header("Accept", "text/html,application/json,application/xhtml+xml")
+            .header("Accept-Language", "de-CH,de;q=0.9,en;q=0.7").build()
+        http.newCall(request).execute().use { response ->
+            if (response.isSuccessful) response.body?.string() else null
+        }
+    } catch (_: Exception) { null }
+
     private fun searchGoogleBooks(book: Book): String? {
         val queries = listOf(
             "intitle:${book.title}" + if (book.author.isNotBlank()) " inauthor:${book.author}" else "",
