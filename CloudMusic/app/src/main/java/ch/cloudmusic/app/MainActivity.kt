@@ -1725,7 +1725,7 @@ fun PlayerScreen() {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     PlaylistArtwork(
                                         trackIds = playlists[playlist].orEmpty(),
-                                        tracks = cloudTracks,
+                                        tracksById = musicIndex.tracksById,
                                         artworkManager = artworkManager,
                                         modifier = Modifier.size(42.dp)
                                     )
