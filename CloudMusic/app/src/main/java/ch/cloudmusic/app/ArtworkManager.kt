@@ -316,25 +316,57 @@ class ArtworkManager(context: Context) {
         }
     } catch (_: Exception) { null }
 
-    private fun saveSmallWebp(url: String, target: File): Boolean = try {
-        val request = Request.Builder().url(url).header("User-Agent", "CloudMusic/0.4").build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return false
-            val bytes = response.body?.bytes() ?: return false
-            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return false
-            val scaled = Bitmap.createScaledBitmap(decoded, 112, 112, true)
-            target.parentFile?.mkdirs()
-            val temp = File(target.parentFile, target.name + ".tmp")
-            temp.outputStream().use { out ->
-                @Suppress("DEPRECATION")
-                scaled.compress(Bitmap.CompressFormat.WEBP, 48, out)
+    private fun saveSmallWebp(url: String, target: File): Boolean {
+        var decoded: Bitmap? = null
+        var scaled: Bitmap? = null
+        val temp = File(target.parentFile, target.name + ".tmp")
+        return try {
+            val request = Request.Builder().url(url).header("User-Agent", "CloudMusic/0.4").build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return false
+                val body = response.body ?: return false
+                if (body.contentLength() > 20L * 1024L * 1024L) return false
+                val bytes = body.bytes()
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 448) sample *= 2
+                val options = BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                }
+                decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return false
+                scaled = Bitmap.createScaledBitmap(decoded!!, 112, 112, true)
+                target.parentFile?.mkdirs()
+                temp.outputStream().use { out ->
+                    @Suppress("DEPRECATION")
+                    scaled!!.compress(Bitmap.CompressFormat.WEBP, 48, out)
+                }
+                if (temp.length() <= 0L) return false
+                // Replace only after a complete, valid new image is on disk.
+                val backup = File(target.parentFile, target.name + ".bak")
+                if (backup.exists()) backup.delete()
+                val hadTarget = target.exists()
+                if (hadTarget && !target.renameTo(backup)) return false
+                if (temp.renameTo(target)) {
+                    if (backup.exists()) backup.delete()
+                    true
+                } else {
+                    if (hadTarget && backup.exists()) backup.renameTo(target)
+                    false
+                }
             }
-            if (decoded !== scaled) scaled.recycle()
-            decoded.recycle()
-            if (temp.length() <= 0L) { temp.delete(); false }
-            else { if (target.exists()) target.delete(); temp.renameTo(target) }
+        } catch (_: Exception) {
+            false
+        } catch (_: OutOfMemoryError) {
+            false
+        } finally {
+            if (scaled != null && scaled !== decoded) scaled?.recycle()
+            decoded?.recycle()
+            if (temp.exists()) temp.delete()
         }
-    } catch (_: Exception) { false }
+    }
 
     private fun musicFolders(track: CloudTrack): List<String> =
         track.name.substringBeforeLast(" · ", "").split("/").filter { it.isNotBlank() }
@@ -553,7 +585,9 @@ class AudiobookArtworkManager(context: Context) {
                 }
             } finally {
                 completed++
-                withContext(Dispatchers.Main) { onProgress(completed, total) }
+                if (completed % 8 == 0 || completed == total) {
+                    withContext(Dispatchers.Main) { onProgress(completed, total) }
+                }
             }
         }
         Result(added, skipped)
@@ -783,25 +817,57 @@ class AudiobookArtworkManager(context: Context) {
         }
     } catch (_: Exception) { null }
 
-    private fun saveSmallWebp(url: String, target: File): Boolean = try {
-        val request = Request.Builder().url(url).header("User-Agent", "CloudMusic/0.4").build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return false
-            val bytes = response.body?.bytes() ?: return false
-            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return false
-            val scaled = Bitmap.createScaledBitmap(decoded, 112, 112, true)
-            target.parentFile?.mkdirs()
-            val temp = File(target.parentFile, target.name + ".tmp")
-            temp.outputStream().use { out ->
-                @Suppress("DEPRECATION")
-                scaled.compress(Bitmap.CompressFormat.WEBP, 48, out)
+    private fun saveSmallWebp(url: String, target: File): Boolean {
+        var decoded: Bitmap? = null
+        var scaled: Bitmap? = null
+        val temp = File(target.parentFile, target.name + ".tmp")
+        return try {
+            val request = Request.Builder().url(url).header("User-Agent", "CloudMusic/0.4").build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return false
+                val body = response.body ?: return false
+                if (body.contentLength() > 20L * 1024L * 1024L) return false
+                val bytes = body.bytes()
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 448) sample *= 2
+                val options = BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                }
+                decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return false
+                scaled = Bitmap.createScaledBitmap(decoded!!, 112, 112, true)
+                target.parentFile?.mkdirs()
+                temp.outputStream().use { out ->
+                    @Suppress("DEPRECATION")
+                    scaled!!.compress(Bitmap.CompressFormat.WEBP, 48, out)
+                }
+                if (temp.length() <= 0L) return false
+                // Replace only after a complete, valid new image is on disk.
+                val backup = File(target.parentFile, target.name + ".bak")
+                if (backup.exists()) backup.delete()
+                val hadTarget = target.exists()
+                if (hadTarget && !target.renameTo(backup)) return false
+                if (temp.renameTo(target)) {
+                    if (backup.exists()) backup.delete()
+                    true
+                } else {
+                    if (hadTarget && backup.exists()) backup.renameTo(target)
+                    false
+                }
             }
-            if (decoded !== scaled) scaled.recycle()
-            decoded.recycle()
-            if (temp.length() <= 0L) { temp.delete(); false }
-            else { if (target.exists()) target.delete(); temp.renameTo(target) }
+        } catch (_: Exception) {
+            false
+        } catch (_: OutOfMemoryError) {
+            false
+        } finally {
+            if (scaled != null && scaled !== decoded) scaled?.recycle()
+            decoded?.recycle()
+            if (temp.exists()) temp.delete()
         }
-    } catch (_: Exception) { false }
+    }
 
     private fun key(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.trim().lowercase().toByteArray()).take(12).joinToString("") { "%02x".format(it) }
