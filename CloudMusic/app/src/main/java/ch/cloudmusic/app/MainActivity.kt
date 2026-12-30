@@ -212,6 +212,8 @@ fun PlayerScreen() {
     var showLibraryArtists by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getBoolean("show_library_artists", true)) }
     var showArtistAlbums by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showArtworkDiagnostics by remember { mutableStateOf(false) }
+    var artworkDiagnosticsText by remember { mutableStateOf("") }
     var continueArtist by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getBoolean("continue_artist", false)) }
     var audiobookMode by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getBoolean("last_audiobook_mode", false)) }
     var favoriteArtists by remember { mutableStateOf(ctx.getSharedPreferences("cm_settings", 0).getStringSet("favorite_artists", emptySet()).orEmpty()) }
@@ -860,7 +862,61 @@ fun PlayerScreen() {
     }
 
     if (selectedArtist != null) { /* artist dialog follows below */ }
-    if (showSettings) AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Einstellungen") }, text = { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Column(Modifier.weight(1f)) { Text("Interpret weiterspielen"); Text("Nach Album oder Titel weitere Songs dieses Interpreten zufällig abspielen.", style = MaterialTheme.typography.bodySmall, color = Color.Gray) }; Switch(checked = continueArtist, onCheckedChange = { continueArtist = it; ctx.getSharedPreferences("cm_settings", 0).edit().putBoolean("continue_artist", it).apply() }) } }, confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Fertig") } })
+    if (showSettings) AlertDialog(
+        onDismissRequest = { showSettings = false },
+        title = { Text("Einstellungen") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Interpret weiterspielen")
+                        Text("Nach Album oder Titel weitere Songs dieses Interpreten zufällig abspielen.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    }
+                    Switch(checked = continueArtist, onCheckedChange = {
+                        continueArtist = it
+                        ctx.getSharedPreferences("cm_settings", 0).edit().putBoolean("continue_artist", it).apply()
+                    })
+                }
+                OutlinedButton(onClick = {
+                    artworkDiagnosticsText = ArtworkDiagnostics.snapshot()
+                    showArtworkDiagnostics = true
+                }, modifier = Modifier.fillMaxWidth()) { Text("Bild-Ladezeiten prüfen") }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Fertig") } }
+    )
+    if (showArtworkDiagnostics) AlertDialog(
+        onDismissRequest = { showArtworkDiagnostics = false },
+        title = { Text("Bilddiagnose") },
+        text = {
+            Column {
+                Text("Öffne die Ordnerübersicht und einige Ordner. Danach hier erneut prüfen.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(artworkDiagnosticsText, style = MaterialTheme.typography.bodySmall, color = Color.White)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val clipboard = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CloudMusic Bilddiagnose", artworkDiagnosticsText))
+                android.widget.Toast.makeText(ctx, "Diagnose kopiert", android.widget.Toast.LENGTH_SHORT).show()
+            }) { Text("Kopieren") }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = {
+                    ArtworkDiagnostics.reset()
+                    artworkDiagnosticsText = ArtworkDiagnostics.snapshot()
+                }) { Text("Zurücksetzen") }
+                TextButton(onClick = {
+                    artworkDiagnosticsText = ArtworkDiagnostics.snapshot()
+                }) { Text("Aktualisieren") }
+                TextButton(onClick = { showArtworkDiagnostics = false }) { Text("Schliessen") }
+            }
+        }
+    )
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF1ED760), background = Color(0xFF101411))) {
 
     if (selectedTrackForPlaylist != null) {
