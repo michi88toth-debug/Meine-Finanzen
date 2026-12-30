@@ -127,4 +127,4 @@ jobs:
 
 # Rebuild Tothify: rounded-square artwork everywhere, sharper images and improved matching
 
-# Rebuild Tothify: rounded-square artwork everywhere, consistent 768px WebP quality and improved multi-query album matching
+# Rebuild Tothify after finalizing rounded-square rendering and token-aware artwork matching
