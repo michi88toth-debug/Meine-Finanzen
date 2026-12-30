@@ -126,3 +126,5 @@ jobs:
 # Rebuild Tothify with broader artwork matching and sharper 512px covers
 
 # Rebuild Tothify: rounded-square artwork everywhere, sharper images and improved matching
+
+# Rebuild Tothify with full-resolution source preference, broader Deezer catalogue scan and storage-efficient WebP
