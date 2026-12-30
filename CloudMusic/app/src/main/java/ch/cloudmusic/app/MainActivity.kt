@@ -1265,9 +1265,30 @@ fun PlayerScreen() {
                                 Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 112.dp),
                                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
                             ) {
-                                Surface(Modifier.size(150.dp), shape = CircleShape, color = Color(0xFF1B2922)) {
-                                    Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                        Icon(Icons.Default.Folder, contentDescription = "Ordner", tint = Color(0xFF1ED760), modifier = Modifier.size(76.dp))
+                                val folderHeaderImage by produceState<java.io.File?>(null, folderName, musicIndex.artists, musicIndex.albumEntries, isStreetrockRoot = false) {
+                                    value = withContext(Dispatchers.Default) {
+                                        val pathParts = selectedPath.split('/').filter { it.isNotBlank() }
+                                        val streetrockIndex = pathParts.indexOfFirst { it.equals("Streetrock", ignoreCase = true) }
+                                        val isStreetrockRoot = streetrockIndex == pathParts.lastIndex
+                                        val isStreetrockArtistFolder = streetrockIndex >= 0 && streetrockIndex < pathParts.lastIndex
+                                        val artist = artworkManager.matchingArtist(folderName, musicIndex.artists)
+                                        val album = artworkManager.matchingAlbum(folderName, musicIndex.albumEntries)
+                                        when {
+                                            isStreetrockRoot -> artist?.let { artworkManager.artistFile(it) }
+                                            isStreetrockArtistFolder -> album?.let { artworkManager.albumFile(it.first, it.second) }
+                                            else -> artist?.let { artworkManager.artistFile(it) }
+                                                ?: album?.let { artworkManager.albumFile(it.first, it.second) }
+                                        }
+                                    }
+                                }
+                                val readyHeaderImage = folderHeaderImage
+                                if (readyHeaderImage != null && readyHeaderImage.exists() && readyHeaderImage.length() > 0L) {
+                                    ArtworkImage(readyHeaderImage, Modifier.size(150.dp), CircleShape, folderName.take(1).uppercase())
+                                } else {
+                                    Surface(Modifier.size(150.dp), shape = CircleShape, color = Color(0xFF1B2922)) {
+                                        Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                            Icon(Icons.Default.Folder, contentDescription = "Ordner", tint = Color(0xFF1ED760), modifier = Modifier.size(76.dp))
+                                        }
                                     }
                                 }
                                 Spacer(Modifier.height(14.dp))
