@@ -1275,18 +1275,23 @@ fun PlayerScreen() {
                                     childFolders.forEach { folder ->
                                         val childPath = "$selectedPath/$folder"
                                         val matchingArtist = artworkManager.matchingArtist(folder, musicIndex.artists)
-                                        val matchingAlbum = artworkManager.matchingAlbum(
-                                            folder,
-                                            musicIndex.albumEntries
-                                        )
-                                        val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
-                                            ?: matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
+                                        val matchingAlbum = artworkManager.matchingAlbum(folder, musicIndex.albumEntries)
+                                        val pathParts = selectedPath.split('/').filter { it.isNotBlank() }
+                                        val streetrockIndex = pathParts.indexOfFirst { it.equals("Streetrock", ignoreCase = true) }
+                                        val isStreetrockRoot = streetrockIndex == pathParts.lastIndex
+                                        val isStreetrockArtistFolder = streetrockIndex >= 0 && streetrockIndex < pathParts.lastIndex
+                                        val folderImage = when {
+                                            isStreetrockRoot -> matchingArtist?.let { artworkManager.artistFile(it) }
+                                            isStreetrockArtistFolder -> matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
+                                            else -> matchingArtist?.let { artworkManager.artistFile(it) }
+                                                ?: matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
+                                        }
                                         Column(
                                             Modifier.width(112.dp).clickable { selectedMusicFolder = childPath },
                                             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
                                         ) {
-                                            if (artistImage != null && artistImage.exists() && artistImage.length() > 0L) {
-                                                ArtworkImage(artistImage, Modifier.size(94.dp), CircleShape, folder.take(1).uppercase())
+                                            if (folderImage != null && folderImage.exists() && folderImage.length() > 0L) {
+                                                ArtworkImage(folderImage, Modifier.size(94.dp), CircleShape, folder.take(1).uppercase())
                                             } else {
                                                 Surface(Modifier.size(94.dp), shape = CircleShape, color = Color(0xFF1B2922)) {
                                                     Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -1768,14 +1773,19 @@ fun PlayerScreen() {
                                                 selectedMusicFolder = if (selectedPath.isBlank()) folder else "$selectedPath/$folder"
                                             }.padding(vertical = 4.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                                 val matchingArtist = artworkManager.matchingArtist(folder, musicIndex.artists)
-                                                val matchingAlbum = artworkManager.matchingAlbum(
-                                                    folder,
-                                                    musicIndex.albumEntries
-                                                )
-                                                val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
-                                                    ?: matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
-                                                if (artistImage != null && artistImage.exists() && artistImage.length() > 0L) {
-                                                    ArtworkImage(artistImage, Modifier.size(76.dp), CircleShape, folder.take(1).uppercase())
+                                                val matchingAlbum = artworkManager.matchingAlbum(folder, musicIndex.albumEntries)
+                                                val pathParts = selectedPath.split('/').filter { it.isNotBlank() }
+                                                val streetrockIndex = pathParts.indexOfFirst { it.equals("Streetrock", ignoreCase = true) }
+                                                val isStreetrockRoot = streetrockIndex == pathParts.lastIndex
+                                                val isStreetrockArtistFolder = streetrockIndex >= 0 && streetrockIndex < pathParts.lastIndex
+                                                val folderImage = when {
+                                                    isStreetrockRoot -> matchingArtist?.let { artworkManager.artistFile(it) }
+                                                    isStreetrockArtistFolder -> matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
+                                                    else -> matchingArtist?.let { artworkManager.artistFile(it) }
+                                                        ?: matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
+                                                }
+                                                if (folderImage != null && folderImage.exists() && folderImage.length() > 0L) {
+                                                    ArtworkImage(folderImage, Modifier.size(76.dp), CircleShape, folder.take(1).uppercase())
                                                 } else {
                                                     Surface(Modifier.size(76.dp), color = Color(0xFF1B2922), shape = CircleShape) {
                                                         Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
