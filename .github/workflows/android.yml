@@ -79,7 +79,9 @@ jobs:
         run: gradle :app:signingReport
       - name: Build signed CloudMusic APK
         working-directory: CloudMusic
-        run: gradle assembleDebug
+        run: |
+          echo "CloudMusic source commit: $(git rev-parse HEAD)"
+          gradle assembleDebug
       - name: Verify original CloudMusic signing certificate
         working-directory: CloudMusic
         run: |
