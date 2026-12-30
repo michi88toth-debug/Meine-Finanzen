@@ -120,3 +120,5 @@ jobs:
 # Rebuild from the exact Build 18 source revision for verifier regression isolation
 
 # Rebuild Tothify with live total-count and scan-progress display
+
+# Rebuild CloudMusic after fixing OneDrive import field selection
