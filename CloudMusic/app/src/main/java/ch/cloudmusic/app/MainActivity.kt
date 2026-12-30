@@ -250,6 +250,7 @@ fun PlayerScreen() {
     var selectedAudiobookVolume by remember { mutableStateOf<String?>(null) }
     var audiobookRecent by remember { mutableStateOf(listOf<AudiobookResume>()) }
     var scanNotice by remember { mutableStateOf<String?>(null) }
+    var artworkNotice by remember { mutableStateOf<String?>(null) }
     var playlists by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var selectedTrackForPlaylist by remember { mutableStateOf<CloudTrack?>(null) }
     var selectedTrackIds by remember { mutableStateOf(setOf<String>()) }
@@ -961,6 +962,14 @@ fun PlayerScreen() {
     if (scanNotice != null) {
         AlertDialog(onDismissRequest = { scanNotice = null }, title = { Text(if (scanNotice!!.contains("fehlgeschlagen")) "Import fehlgeschlagen" else "Import abgeschlossen") }, text = { Text(scanNotice!!) }, confirmButton = { TextButton(onClick = { scanNotice = null }) { Text("OK") } })
     }
+    if (artworkNotice != null) {
+        AlertDialog(
+            onDismissRequest = { artworkNotice = null },
+            title = { Text(if (artworkNotice!!.contains("nicht erfolgreich")) "Bildersuche fehlgeschlagen" else "Bildersuche abgeschlossen") },
+            text = { Text(artworkNotice!!) },
+            confirmButton = { TextButton(onClick = { artworkNotice = null }) { Text("OK") } }
+        )
+    }
     if (showRepeatOptions) {
         val activePlayer = if (audiobookMode) audiobookController else controller
         AlertDialog(
@@ -1190,8 +1199,10 @@ fun PlayerScreen() {
                                                     audiobookArtworkProgress = done to total
                                                 }
                                                 status = "Hörbuchcover neu gefunden/ersetzt: ${result.added}. Ohne passenden Treffer unverändert: ${result.skipped}."
+                                                artworkNotice = "Die Hörbuch-Bildersuche ist vollständig abgeschlossen. ${result.added} Cover wurden gespeichert oder ersetzt; ${result.skipped} blieben mangels passendem Treffer unverändert."
                                             } catch (e: Exception) {
                                                 status = "Hörbuchcover konnten nicht vollständig ergänzt werden: ${e.message ?: "Unbekannter Fehler"}"
+                                                artworkNotice = "Die Hörbuch-Bildersuche war nicht erfolgreich abgeschlossen: ${e.message ?: "Unbekannter Fehler"}"
                                             } finally { audiobookArtworkBusy = false }
                                         }
                                     }
@@ -1209,8 +1220,10 @@ fun PlayerScreen() {
                                                 if (done >= total) artworkProgress = done to total
                                             }
                                             status = "Neusuche abgeschlossen: ${result.artistsAdded} Künstlerbilder, ${result.albumsAdded} Album-Cover neu gespeichert. Nicht gefundene Bilder bleiben leer."
+                                            artworkNotice = "Die Bildersuche ist vollständig abgeschlossen. ${result.artistsAdded} Künstlerbilder und ${result.albumsAdded} Album-Cover wurden gespeichert oder ersetzt. Nicht gefundene Bilder blieben leer."
                                         } catch (e: Exception) {
                                             status = "Bilder konnten nicht vollständig ergänzt werden: ${e.message ?: "Unbekannter Fehler"}"
+                                            artworkNotice = "Die Bildersuche war nicht erfolgreich abgeschlossen: ${e.message ?: "Unbekannter Fehler"}"
                                         } finally { artworkBusy = false }
                                     }
                                 })
