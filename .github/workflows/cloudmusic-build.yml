@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: michi88toth-debug/CloudMusic
-          ref: f93232f8cabf1bac0fb48bf7279671a3d97c36a4
+          ref: main
           path: CloudMusic
       - uses: actions/setup-java@v4
         with:
@@ -118,3 +118,5 @@ jobs:
 # Rebuild CloudMusic after reverting startup regression
 
 # Rebuild from the exact Build 18 source revision for verifier regression isolation
+
+# Rebuild Tothify with live total-count and scan-progress display
