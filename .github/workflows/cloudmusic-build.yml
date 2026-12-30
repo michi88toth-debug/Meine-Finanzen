@@ -122,3 +122,5 @@ jobs:
 # Rebuild Tothify with live total-count and scan-progress display
 
 # Rebuild CloudMusic after fixing OneDrive import field selection
+
+# Rebuild Tothify with broader artwork matching and sharper 512px covers
