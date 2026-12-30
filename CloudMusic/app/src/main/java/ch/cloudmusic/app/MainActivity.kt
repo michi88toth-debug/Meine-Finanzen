@@ -1821,8 +1821,9 @@ fun PlayerScreen() {
                                                         }
                                                     }
                                                 }
-                                                if (folderImage != null && folderImage.exists() && folderImage.length() > 0L) {
-                                                    ArtworkImage(folderImage, Modifier.size(76.dp), CircleShape, folder.take(1).uppercase())
+                                                val readyFolderImage = folderImage
+                                                if (readyFolderImage != null && readyFolderImage.exists() && readyFolderImage.length() > 0L) {
+                                                    ArtworkImage(readyFolderImage, Modifier.size(76.dp), CircleShape, folder.take(1).uppercase())
                                                 } else {
                                                     Surface(Modifier.size(76.dp), color = Color(0xFF1B2922), shape = CircleShape) {
                                                         Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
