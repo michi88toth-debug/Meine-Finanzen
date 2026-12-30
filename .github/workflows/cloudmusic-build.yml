@@ -1,0 +1,108 @@
+# Rebuild after switching subfolder cards to horizontal album-style scrolling
+# Rebuild trigger for the latest Tothify Android Auto and album UI updates
+# Rebuild requested for latest Tothify library changes
+name: CloudMusic Android APK
+# Rebuild for folder offline downloads and smoother search input
+# Rebuild after fixing the missing ChevronRight import
+# Rebuild for offline controls on every nested music folder
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, cloudmusic ]
+    paths:
+      - '.github/workflows/cloudmusic-build.yml'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      CLOUDMUSIC_KEYSTORE_PASSWORD: ${{ secrets.CLOUDMUSIC_KEYSTORE_PASSWORD }}
+      CLOUDMUSIC_KEY_ALIAS: ${{ secrets.CLOUDMUSIC_KEY_ALIAS }}
+      CLOUDMUSIC_KEY_PASSWORD: ${{ secrets.CLOUDMUSIC_KEY_PASSWORD }}
+      CLOUDMUSIC_KEYSTORE_BASE64: ${{ secrets.CLOUDMUSIC_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: workflow-host
+      - name: Check out standalone CloudMusic project
+        uses: actions/checkout@v4
+        with:
+          repository: michi88toth-debug/CloudMusic
+          ref: main
+          path: CloudMusic
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check CloudMusic signing secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in CLOUDMUSIC_KEYSTORE_BASE64 CLOUDMUSIC_KEYSTORE_PASSWORD CLOUDMUSIC_KEY_ALIAS CLOUDMUSIC_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Secret is missing or empty: $name"
+              missing=1
+            else
+              echo "Secret is present: $name"
+            fi
+          done
+          exit "$missing"
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Configure persistent CloudMusic signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$CLOUDMUSIC_KEYSTORE_BASE64" | base64 --decode > CloudMusic/app/cloudmusic-upload.jks
+          test -s CloudMusic/app/cloudmusic-upload.jks
+      - name: Build APK
+        run: gradle --no-daemon -p CloudMusic assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CloudMusic-debug-apk
+          path: CloudMusic/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Create source project ZIP
+        run: zip -r CloudMusic-Projekt.zip CloudMusic -x "CloudMusic/.git/*" "CloudMusic/**/build/*" "CloudMusic/.gradle/*" "CloudMusic/app/cloudmusic-upload.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CloudMusic-Projekt-Backup
+          path: CloudMusic-Projekt.zip
+          if-no-files-found: error
+
+# Trigger fixed three-line carousel label layout build
+
+# Rebuild for album-style folder pages and search tuning
+
+# Rebuild after connecting all horizontal library scroll states
+
+# Rebuild for fixed three-line folder label height
+
+# Rebuild after stabilizing all horizontal rows and reducing artwork memory usage
+
+# Rebuild after making crash diagnostics dismissible without resetting local data
+
+# Rebuild after restoring folder and expanded-player tap-to-play actions
+
+# Rebuild after correcting expanded player handler formatting
+
+# Rebuild after fixing album and folder playback start and adding player error reporting
+
+# Rebuild with consistent circular artwork for folders and albums
+
+# Rebuild after correcting first OneDrive URL refresh and refreshing selected tracks
+
+# Rebuild for sleep timer typography matching the expanded player title
+
+# Rebuild for sleep timer countdown using track list typography
+
+# Rebuild after prioritizing Storytel and BookBeat and reducing cover bitmap memory use
+
+# Rebuild after Android Auto library and audiobook resume navigation changes
