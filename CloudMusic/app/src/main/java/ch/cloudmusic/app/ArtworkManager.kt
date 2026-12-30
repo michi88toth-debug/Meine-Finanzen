@@ -109,7 +109,7 @@ class ArtworkManager(context: Context) {
                 val target = artistFile(artist)
                 if (!forceRefresh && target.exists() && target.length() > 0L) skipped++
                 else {
-                    if (forceRefresh) target.delete()
+                    // Keep the previous image until a replacement has downloaded successfully.
                     val imageUrl = searchArtistImage(artist)
                     if (imageUrl != null && saveSmallWebp(imageUrl, target)) artistsAdded++
                 }
@@ -124,7 +124,6 @@ class ArtworkManager(context: Context) {
                 val cached = target.exists() && target.length() > 0L
                 val dateMissing = releaseDate(artist, album) == null
                 // A forced refresh replaces existing artwork with the best newly found match.
-                if (forceRefresh) target.delete()
                 if (cached && !forceRefresh && !dateMissing) {
                     skipped++
                 } else {
