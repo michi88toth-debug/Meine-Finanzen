@@ -1177,11 +1177,19 @@ fun PlayerScreen() {
                                         menuExpanded = false
                                         if (!audiobookArtworkBusy) scope.launch {
                                             audiobookArtworkBusy = true
-                                            status = "Suche fehlende Hörbuchcover in öffentlichen Buchkatalogen …"
+                                            status = "Suche Hörbuchcover neu – Storytel und BookBeat zuerst …"
                                             try {
-                                                val books = audiobookTracks.map { AudiobookArtworkManager.Book(audiobookBookKey(it).substringAfterLast("/"), audiobookAuthor(it)) }
-                                                val result = audiobookArtworkManager.fillMissing(books) { done, total -> audiobookArtworkProgress = done to total }
-                                                status = "Hörbuchcover ergänzt: ${result.added}. Bereits vorhanden: ${result.skipped}. Nicht gefundene Titel bleiben ohne Bild."
+                                                val books = audiobookTracks.groupBy { audiobookBookKey(it) }.map { (bookKey, tracksForBook) ->
+                                                    AudiobookArtworkManager.Book(
+                                                        title = bookKey.substringAfterLast("/"),
+                                                        author = tracksForBook.firstOrNull()?.let { audiobookAuthor(it) }.orEmpty(),
+                                                        volumeTitles = tracksForBook.map { audiobookVolumeKey(it).substringAfterLast("/") }.distinct()
+                                                    )
+                                                }
+                                                val result = audiobookArtworkManager.fillMissing(books, forceRefresh = true) { done, total ->
+                                                    audiobookArtworkProgress = done to total
+                                                }
+                                                status = "Hörbuchcover neu gefunden/ersetzt: ${result.added}. Ohne passenden Treffer unverändert: ${result.skipped}."
                                             } catch (e: Exception) {
                                                 status = "Hörbuchcover konnten nicht vollständig ergänzt werden: ${e.message ?: "Unbekannter Fehler"}"
                                             } finally { audiobookArtworkBusy = false }
