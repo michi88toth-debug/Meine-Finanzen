@@ -1265,7 +1265,7 @@ fun PlayerScreen() {
                                 Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 112.dp),
                                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
                             ) {
-                                val folderHeaderImage by produceState<java.io.File?>(null, folderName, musicIndex.artists, musicIndex.albumEntries, isStreetrockRoot = false) {
+                                val folderHeaderImage by produceState<java.io.File?>(null, selectedPath, musicIndex.artists, musicIndex.albumEntries) {
                                     value = withContext(Dispatchers.Default) {
                                         val pathParts = selectedPath.split('/').filter { it.isNotBlank() }
                                         val streetrockIndex = pathParts.indexOfFirst { it.equals("Streetrock", ignoreCase = true) }
