@@ -1271,9 +1271,9 @@ fun PlayerScreen() {
                                         status = "Vorhandene Künstlerbilder und Album-Cover werden ersetzt und neu gesucht …"
                                         try {
                                             val result = artworkManager.fillMissing(cloudTracks, forceRefresh = true) { done, total ->
-                                                // Avoid repeatedly recomposing the entire screen while artwork files are downloaded.
-                                                // The final progress update is sufficient; individual images refresh from their file timestamps.
-                                                if (done >= total) artworkProgress = done to total
+                                                // Show the total immediately, then refresh the counter at the scan's throttled intervals.
+                                                // ArtworkManager reports the initial (0, total), every 8 items, and the final count.
+                                                artworkProgress = done to total
                                             }
                                             status = "Neusuche abgeschlossen: ${result.artistsAdded} Künstlerbilder, ${result.albumsAdded} Album-Cover neu gespeichert. Nicht gefundene Bilder bleiben leer."
                                             artworkNotice = "Die Bildersuche ist vollständig abgeschlossen. ${result.artistsAdded} Künstlerbilder und ${result.albumsAdded} Album-Cover wurden gespeichert oder ersetzt. Nicht gefundene Bilder blieben leer."
