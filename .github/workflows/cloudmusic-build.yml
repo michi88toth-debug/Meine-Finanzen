@@ -130,3 +130,5 @@ jobs:
 # Rebuild Tothify after finalizing rounded-square rendering and token-aware artwork matching
 
 # Rebuild CloudMusic with library-wide folder/tag matching and 1200px WebP artwork.
+
+# Rebuild CloudMusic after preserving better existing covers and requesting 1200px archive images.
