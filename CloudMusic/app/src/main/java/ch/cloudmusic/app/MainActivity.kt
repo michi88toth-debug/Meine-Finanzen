@@ -1203,7 +1203,11 @@ fun PlayerScreen() {
                                         artworkBusy = true
                                         status = "Vorhandene Künstlerbilder und Album-Cover werden ersetzt und neu gesucht …"
                                         try {
-                                            val result = artworkManager.fillMissing(cloudTracks, forceRefresh = true) { done, total -> artworkProgress = done to total }
+                                            val result = artworkManager.fillMissing(cloudTracks, forceRefresh = true) { done, total ->
+                                                // Avoid repeatedly recomposing the entire screen while artwork files are downloaded.
+                                                // The final progress update is sufficient; individual images refresh from their file timestamps.
+                                                if (done >= total) artworkProgress = done to total
+                                            }
                                             status = "Neusuche abgeschlossen: ${result.artistsAdded} Künstlerbilder, ${result.albumsAdded} Album-Cover neu gespeichert. Nicht gefundene Bilder bleiben leer."
                                         } catch (e: Exception) {
                                             status = "Bilder konnten nicht vollständig ergänzt werden: ${e.message ?: "Unbekannter Fehler"}"
