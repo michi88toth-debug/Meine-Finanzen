@@ -1293,18 +1293,19 @@ fun PlayerScreen() {
                                     Text("  Alle Titel zufällig abspielen")
                                 }
                                 Spacer(Modifier.height(14.dp))
-                                Row(
-                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                val folderPathParts = remember(selectedPath) { selectedPath.split('/').filter { it.isNotBlank() } }
+                                val streetrockIndex = remember(folderPathParts) { folderPathParts.indexOfFirst { it.equals("Streetrock", ignoreCase = true) } }
+                                val isStreetrockRoot = streetrockIndex == folderPathParts.lastIndex
+                                val isStreetrockArtistFolder = streetrockIndex >= 0 && streetrockIndex < folderPathParts.lastIndex
+                                LazyRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 2.dp)
                                 ) {
-                                    childFolders.forEach { folder ->
+                                    itemsIndexed(childFolders, key = { _, folder -> folder }) { _, folder ->
                                         val childPath = "$selectedPath/$folder"
                                         val matchingArtist = artworkManager.matchingArtist(folder, musicIndex.artists)
                                         val matchingAlbum = artworkManager.matchingAlbum(folder, musicIndex.albumEntries)
-                                        val pathParts = selectedPath.split('/').filter { it.isNotBlank() }
-                                        val streetrockIndex = pathParts.indexOfFirst { it.equals("Streetrock", ignoreCase = true) }
-                                        val isStreetrockRoot = streetrockIndex == pathParts.lastIndex
-                                        val isStreetrockArtistFolder = streetrockIndex >= 0 && streetrockIndex < pathParts.lastIndex
                                         val folderImage = when {
                                             isStreetrockRoot -> matchingArtist?.let { artworkManager.artistFile(it) }
                                             isStreetrockArtistFolder -> matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
