@@ -318,31 +318,37 @@ class ArtworkManager(context: Context) {
                 }
             }
         }
-        // iTunes is a second album-cover catalogue. Keep the same strict
-        // artist/title scoring so unrelated releases are not selected.
-        for (artistQuery in artists) {
-            for (albumQuery in albums) {
-                val term = "$artistQuery $albumQuery"
-                val json = getJson("https://itunes.apple.com/search?term=" + enc(term) + "&entity=album&limit=30&country=CH")
-                    ?: continue
-                val results = json.optJSONArray("results") ?: continue
-                for (i in 0 until results.length()) {
-                    val item = results.optJSONObject(i) ?: continue
-                    val titleScore = albums.maxOfOrNull { matchScore(item.optString("collectionName"), it) }
-                        ?: matchScore(item.optString("collectionName"), album)
-                    val artistScore = artists.maxOfOrNull { matchScore(item.optString("artistName"), it) }
-                        ?: matchScore(item.optString("artistName"), artist)
-                    if (titleScore < 0.62 || artistScore < 0.60) continue
-                    val score = titleScore * 0.68 + artistScore * 0.32
-                    val image = item.optString("artworkUrl100")
-                        .replace("100x100bb", "600x600bb")
-                        .takeIf { it.startsWith("https://") } ?: continue
-                    if (score > bestScore) {
-                        bestScore = score
-                        bestImage = image
-                        val date = item.optString("releaseDate").take(10)
-                        if (date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) bestDate = date
-                    }
+        // iTunes fallback: search both combined artist+album terms and album-only
+        // terms. Album-only queries recover results when folder artist spelling differs
+        // from catalogue credits (e.g. featured artists, compilations, aliases).
+        val itunesTerms = buildList {
+            artists.forEach { a -> albums.forEach { b -> add("$a $b") } }
+            albums.forEach { add(it) }
+        }.distinct().take(24)
+        for (term in itunesTerms) {
+            val json = getJson("https://itunes.apple.com/search?term=" + enc(term) + "&entity=album&limit=50&country=CH")
+                ?: continue
+            val results = json.optJSONArray("results") ?: continue
+            for (i in 0 until results.length()) {
+                val item = results.optJSONObject(i) ?: continue
+                val foundTitle = item.optString("collectionName")
+                val foundArtist = item.optString("artistName")
+                val titleScore = albums.maxOfOrNull { matchScore(foundTitle, it) }
+                    ?: matchScore(foundTitle, album)
+                val artistScore = artists.maxOfOrNull { matchScore(foundArtist, it) }
+                    ?: matchScore(foundArtist, artist)
+                // Album-only search can find valid titles with catalogue artist credits
+                // that differ slightly from the folder name; require a strong title match.
+                if (titleScore < 0.70 || artistScore < 0.48) continue
+                val score = titleScore * 0.72 + artistScore * 0.28
+                val image = item.optString("artworkUrl100")
+                    .replace("100x100bb", "600x600bb")
+                    .takeIf { it.startsWith("https://") } ?: continue
+                if (score > bestScore) {
+                    bestScore = score
+                    bestImage = image
+                    val date = item.optString("releaseDate").take(10)
+                    if (date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) bestDate = date
                 }
             }
         }
