@@ -1304,13 +1304,17 @@ fun PlayerScreen() {
                                 ) {
                                     itemsIndexed(childFolders, key = { _, folder -> folder }) { _, folder ->
                                         val childPath = "$selectedPath/$folder"
-                                        val matchingArtist = artworkManager.matchingArtist(folder, musicIndex.artists)
-                                        val matchingAlbum = artworkManager.matchingAlbum(folder, musicIndex.albumEntries)
-                                        val folderImage = when {
-                                            isStreetrockRoot -> matchingArtist?.let { artworkManager.artistFile(it) }
-                                            isStreetrockArtistFolder -> matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
-                                            else -> matchingArtist?.let { artworkManager.artistFile(it) }
-                                                ?: matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
+                                        val folderImage by produceState<File?>(null, folder, musicIndex.artists, musicIndex.albumEntries, isStreetrockRoot, isStreetrockArtistFolder) {
+                                            value = withContext(Dispatchers.Default) {
+                                                val artist = artworkManager.matchingArtist(folder, musicIndex.artists)
+                                                val album = artworkManager.matchingAlbum(folder, musicIndex.albumEntries)
+                                                when {
+                                                    isStreetrockRoot -> artist?.let { artworkManager.artistFile(it) }
+                                                    isStreetrockArtistFolder -> album?.let { artworkManager.albumFile(it.first, it.second) }
+                                                    else -> artist?.let { artworkManager.artistFile(it) }
+                                                        ?: album?.let { artworkManager.albumFile(it.first, it.second) }
+                                                }
+                                            }
                                         }
                                         Column(
                                             Modifier.width(112.dp).clickable { selectedMusicFolder = childPath },
@@ -1800,17 +1804,21 @@ fun PlayerScreen() {
                                             Column(Modifier.width(116.dp).clickable {
                                                 selectedMusicFolder = if (selectedPath.isBlank()) folder else "$selectedPath/$folder"
                                             }.padding(vertical = 4.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                                val matchingArtist = artworkManager.matchingArtist(folder, musicIndex.artists)
-                                                val matchingAlbum = artworkManager.matchingAlbum(folder, musicIndex.albumEntries)
-                                                val pathParts = selectedPath.split('/').filter { it.isNotBlank() }
-                                                val streetrockIndex = pathParts.indexOfFirst { it.equals("Streetrock", ignoreCase = true) }
+                                                val pathParts = remember(selectedPath) { selectedPath.split('/').filter { it.isNotBlank() } }
+                                                val streetrockIndex = remember(pathParts) { pathParts.indexOfFirst { it.equals("Streetrock", ignoreCase = true) } }
                                                 val isStreetrockRoot = streetrockIndex == pathParts.lastIndex
                                                 val isStreetrockArtistFolder = streetrockIndex >= 0 && streetrockIndex < pathParts.lastIndex
-                                                val folderImage = when {
-                                                    isStreetrockRoot -> matchingArtist?.let { artworkManager.artistFile(it) }
-                                                    isStreetrockArtistFolder -> matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
-                                                    else -> matchingArtist?.let { artworkManager.artistFile(it) }
-                                                        ?: matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
+                                                val folderImage by produceState<File?>(null, folder, musicIndex.artists, musicIndex.albumEntries, isStreetrockRoot, isStreetrockArtistFolder) {
+                                                    value = withContext(Dispatchers.Default) {
+                                                        val artist = artworkManager.matchingArtist(folder, musicIndex.artists)
+                                                        val album = artworkManager.matchingAlbum(folder, musicIndex.albumEntries)
+                                                        when {
+                                                            isStreetrockRoot -> artist?.let { artworkManager.artistFile(it) }
+                                                            isStreetrockArtistFolder -> album?.let { artworkManager.albumFile(it.first, it.second) }
+                                                            else -> artist?.let { artworkManager.artistFile(it) }
+                                                                ?: album?.let { artworkManager.albumFile(it.first, it.second) }
+                                                        }
+                                                    }
                                                 }
                                                 if (folderImage != null && folderImage.exists() && folderImage.length() > 0L) {
                                                     ArtworkImage(folderImage, Modifier.size(76.dp), CircleShape, folder.take(1).uppercase())
