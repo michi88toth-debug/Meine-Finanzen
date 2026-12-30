@@ -1,4 +1,5 @@
 name: CloudMusic Projekt-Backup
+# Source snapshot includes the current CloudMusic project and build workflows
 
 on:
   push:
