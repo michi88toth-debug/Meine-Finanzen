@@ -90,3 +90,5 @@ jobs:
 # Rebuild for sleep timer countdown using track list typography
 
 # Rebuild after prioritizing Storytel and BookBeat and reducing cover bitmap memory use
+
+# Rebuild after Android Auto library and audiobook resume navigation changes
