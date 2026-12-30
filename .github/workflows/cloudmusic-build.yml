@@ -114,3 +114,5 @@ jobs:
 # Rebuild standalone CloudMusic using the persistent signing secrets stored in this repository.
 
 # Rebuild CloudMusic with live OneDrive scan counter updates
+
+# Rebuild CloudMusic after reverting startup regression
