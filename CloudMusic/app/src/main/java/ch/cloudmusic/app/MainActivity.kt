@@ -2039,8 +2039,8 @@ fun PlayerScreen() {
                                                 if (sleepRemainingMs > 0L) {
                                                     Text(
                                                         formatPlaybackTime((sleepRemainingMs + 999L) / 1000L * 1000L),
-                                                        color = Color.LightGray,
-                                                        fontSize = 10.sp,
+                                                        color = Color.White,
+                                                        style = MaterialTheme.typography.headlineSmall,
                                                         maxLines = 1
                                                     )
                                                 }
