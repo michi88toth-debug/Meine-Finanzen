@@ -1320,8 +1320,9 @@ fun PlayerScreen() {
                                             Modifier.width(112.dp).clickable { selectedMusicFolder = childPath },
                                             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
                                         ) {
-                                            if (folderImage != null && folderImage.exists() && folderImage.length() > 0L) {
-                                                ArtworkImage(folderImage, Modifier.size(94.dp), CircleShape, folder.take(1).uppercase())
+                                            val readyFolderImage = folderImage
+                                            if (readyFolderImage != null && readyFolderImage.exists() && readyFolderImage.length() > 0L) {
+                                                ArtworkImage(readyFolderImage, Modifier.size(94.dp), CircleShape, folder.take(1).uppercase())
                                             } else {
                                                 Surface(Modifier.size(94.dp), shape = CircleShape, color = Color(0xFF1B2922)) {
                                                     Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
