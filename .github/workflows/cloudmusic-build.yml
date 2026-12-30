@@ -110,3 +110,5 @@ jobs:
 # Rebuild CloudMusic after audiobook progress and artwork lookup fixes.
 
 # CloudMusic rebuild: Deezer catalogue matching and live audiobook artwork progress 2026-12-30
+
+# Rebuild standalone CloudMusic using the persistent signing secrets stored in this repository.
