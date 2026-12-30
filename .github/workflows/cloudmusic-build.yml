@@ -124,3 +124,5 @@ jobs:
 # Rebuild CloudMusic after fixing OneDrive import field selection
 
 # Rebuild Tothify with broader artwork matching and sharper 512px covers
+
+# Rebuild Tothify: rounded-square artwork everywhere, sharper images and improved matching
