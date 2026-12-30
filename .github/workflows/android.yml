@@ -1,4 +1,5 @@
 name: Android APK
+# Rebuild CloudMusic with corrected scan progress counter
 on:
   push:
     branches: [ "main" ]
