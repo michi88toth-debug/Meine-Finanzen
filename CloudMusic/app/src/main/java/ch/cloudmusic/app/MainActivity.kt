@@ -1304,7 +1304,7 @@ fun PlayerScreen() {
                                 ) {
                                     itemsIndexed(childFolders, key = { _, folder -> folder }) { _, folder ->
                                         val childPath = "$selectedPath/$folder"
-                                        val folderImage by produceState<File?>(null, folder, musicIndex.artists, musicIndex.albumEntries, isStreetrockRoot, isStreetrockArtistFolder) {
+                                        val folderImage by produceState<java.io.File?>(null, folder, musicIndex.artists, musicIndex.albumEntries, isStreetrockRoot, isStreetrockArtistFolder) {
                                             value = withContext(Dispatchers.Default) {
                                                 val artist = artworkManager.matchingArtist(folder, musicIndex.artists)
                                                 val album = artworkManager.matchingAlbum(folder, musicIndex.albumEntries)
@@ -1808,7 +1808,7 @@ fun PlayerScreen() {
                                                 val streetrockIndex = remember(pathParts) { pathParts.indexOfFirst { it.equals("Streetrock", ignoreCase = true) } }
                                                 val isStreetrockRoot = streetrockIndex == pathParts.lastIndex
                                                 val isStreetrockArtistFolder = streetrockIndex >= 0 && streetrockIndex < pathParts.lastIndex
-                                                val folderImage by produceState<File?>(null, folder, musicIndex.artists, musicIndex.albumEntries, isStreetrockRoot, isStreetrockArtistFolder) {
+                                                val folderImage by produceState<java.io.File?>(null, folder, musicIndex.artists, musicIndex.albumEntries, isStreetrockRoot, isStreetrockArtistFolder) {
                                                     value = withContext(Dispatchers.Default) {
                                                         val artist = artworkManager.matchingArtist(folder, musicIndex.artists)
                                                         val album = artworkManager.matchingAlbum(folder, musicIndex.albumEntries)
