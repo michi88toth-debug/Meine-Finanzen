@@ -44,3 +44,39 @@ jobs:
         with:
           name: finanztracker-release-apk
           path: app/build/outputs/apk/release/app-release.apk
+
+  cloudmusic-build:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - name: Check out CloudMusic
+        uses: actions/checkout@v4
+        with:
+          repository: michi88toth-debug/CloudMusic
+          ref: main
+          path: CloudMusic
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare existing CloudMusic signing key
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Existing signing secrets are missing; refusing to build an unsigned APK."
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > CloudMusic/app/cloudmusic-upload.jks
+      - name: Build signed CloudMusic APK
+        working-directory: CloudMusic
+        run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CloudMusic-signed-debug-apk
+          path: CloudMusic/app/build/outputs/apk/debug/app-debug.apk
