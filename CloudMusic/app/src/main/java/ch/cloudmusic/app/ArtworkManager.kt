@@ -301,25 +301,65 @@ class ArtworkManager(context: Context) {
         return bestImage to bestDate
     }
 
+    // Build normalized lookup tables once per library snapshot. Folder cards then
+    // resolve artwork in O(1), instead of rescanning every artist and album.
+    @Volatile private var artistIndexSource: List<String>? = null
+    @Volatile private var artistIndex: Map<String, String> = emptyMap()
+    @Volatile private var albumIndexSource: List<Pair<String, String>>? = null
+    @Volatile private var albumTitleIndex: Map<String, Pair<String, String>> = emptyMap()
+    @Volatile private var albumArtistTitleIndex: Map<String, Pair<String, String>> = emptyMap()
+    private val normalPattern = Regex("[^\\\\p{L}\\\\p{N}]")
+
+    @Synchronized
+    private fun ensureArtistIndex(artists: List<String>) {
+        if (artistIndexSource === artists) return
+        val index = HashMap<String, String>(artists.size * 2)
+        artists.forEach { value ->
+            val key = normal(value)
+            if (key.isNotBlank() && !index.containsKey(key)) index[key] = value
+        }
+        artistIndex = index
+        artistIndexSource = artists
+    }
+
+    @Synchronized
+    private fun ensureAlbumIndex(albums: List<Pair<String, String>>) {
+        if (albumIndexSource === albums) return
+        val byTitle = HashMap<String, Pair<String, String>>(albums.size * 2)
+        val byArtistTitle = HashMap<String, Pair<String, String>>(albums.size * 2)
+        albums.forEach { item ->
+            val title = normal(item.second)
+            val artist = normal(item.first)
+            if (title.isNotBlank() && !byTitle.containsKey(title)) byTitle[title] = item
+            if (title.isNotBlank() && artist.isNotBlank()) {
+                val key = "$artist|$title"
+                if (!byArtistTitle.containsKey(key)) byArtistTitle[key] = item
+            }
+        }
+        albumTitleIndex = byTitle
+        albumArtistTitleIndex = byArtistTitle
+        albumIndexSource = albums
+    }
+
     fun matchingArtist(name: String, artists: List<String>): String? {
         val wanted = normal(name)
         if (wanted.isBlank()) return null
-        // Exact normalized matches are common and avoid a full fuzzy scan for every folder card.
-        return artists.firstOrNull { normal(it) == wanted }
+        ensureArtistIndex(artists)
+        return artistIndex[wanted]
             ?: artists.firstOrNull { matchScore(it, name) >= 0.82 }
     }
 
     fun matchingAlbum(name: String, albums: List<Pair<String, String>>, artist: String? = null): Pair<String, String>? {
         val wanted = normal(name)
         if (wanted.isBlank()) return null
-        val candidates = if (artist == null) albums else albums.filter { normal(it.first) == normal(artist) }
-        // Prefer an exact title match first; only use expensive fuzzy scoring as fallback.
-        return candidates.firstOrNull { normal(it.second) == wanted }
-            ?: albums.asSequence()
-                .filter { artist == null || matchScore(it.first, artist) >= 0.82 }
-                .map { it to matchScore(it.second, name) }
-                .filter { it.second >= 0.82 }
-                .maxByOrNull { it.second }?.first
+        ensureAlbumIndex(albums)
+        val exact = if (artist == null) albumTitleIndex[wanted]
+            else albumArtistTitleIndex["${normal(artist)}|$wanted"]
+        return exact ?: albums.asSequence()
+            .filter { artist == null || matchScore(it.first, artist) >= 0.82 }
+            .map { it to matchScore(it.second, name) }
+            .filter { it.second >= 0.82 }
+            .maxByOrNull { it.second }?.first
     }
 
     private fun getJson(url: String): JSONObject? = try {
