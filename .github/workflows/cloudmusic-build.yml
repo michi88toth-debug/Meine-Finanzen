@@ -88,3 +88,5 @@ jobs:
 # Rebuild for sleep timer typography matching the expanded player title
 
 # Rebuild for sleep timer countdown using track list typography
+
+# Rebuild after prioritizing Storytel and BookBeat and reducing cover bitmap memory use
