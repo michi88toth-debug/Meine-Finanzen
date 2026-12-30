@@ -131,7 +131,7 @@ fun PlayerScreen() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val activityResumeVersion = (ctx as? MainActivity)?.resumeVersion ?: 0
     val folderRowState = rememberLazyListState()
-    val playlistRowState = rememberScrollState()
+    val playlistRowState = rememberLazyListState()
     val artistRowState = rememberLazyListState()
     val recentArtistsRowState = rememberScrollState()
     val favoriteArtistsRowState = rememberScrollState()
@@ -1867,11 +1867,15 @@ fun PlayerScreen() {
                                 }
                                 Text("PLAYLISTS", color = Color(0xFF1ED760), style = MaterialTheme.typography.titleSmall)
                                 val lists = playlists.entries.sortedBy { it.key.lowercase() }
-                                Row(Modifier.fillMaxWidth().horizontalScroll(playlistRowState), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    FilledIconButton(onClick = { playlistName = ""; showCreatePlaylist = true }, modifier = Modifier.size(76.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) { Icon(Icons.Default.Add, "Playlist erstellen", modifier = Modifier.size(30.dp)) }
-                                    lists.forEach { (name, _) ->
+                                LazyRow(Modifier.fillMaxWidth(), state = playlistRowState, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    item(key = "create_playlist") {
+                                        FilledIconButton(onClick = { playlistName = ""; showCreatePlaylist = true }, modifier = Modifier.size(76.dp), shape = CircleShape, colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1ED760), contentColor = Color(0xFF07140B))) { Icon(Icons.Default.Add, "Playlist erstellen", modifier = Modifier.size(30.dp)) }
+                                    }
+                                    itemsIndexed(lists, key = { _, entry -> entry.key }) { _, entry ->
+                                        val name = entry.key
+                                        val trackIds = entry.value
                                         Column(Modifier.width(82.dp).clickable { activePlaylist = name }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                            PlaylistArtwork(trackIds = playlists[name].orEmpty(), tracks = cloudTracks, artworkManager = artworkManager, modifier = Modifier.size(76.dp))
+                                            PlaylistArtwork(trackIds = trackIds, tracks = cloudTracks, artworkManager = artworkManager, modifier = Modifier.size(76.dp))
                                             Spacer(Modifier.height(5.dp))
                                             Text(name, color = Color.White, modifier = Modifier.height(54.dp), maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall)
                                             IconButton(onClick = { playlistToDelete = name }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Delete, "Playlist löschen", tint = Color(0xFFFF6B6B), modifier = Modifier.size(18.dp)) }
