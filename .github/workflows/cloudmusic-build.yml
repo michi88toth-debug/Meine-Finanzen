@@ -128,3 +128,5 @@ jobs:
 # Rebuild Tothify: rounded-square artwork everywhere, sharper images and improved matching
 
 # Rebuild Tothify after finalizing rounded-square rendering and token-aware artwork matching
+
+# Rebuild CloudMusic with library-wide folder/tag matching and 1200px WebP artwork.
