@@ -1875,7 +1875,7 @@ fun PlayerScreen() {
                                         val name = entry.key
                                         val trackIds = entry.value
                                         Column(Modifier.width(82.dp).clickable { activePlaylist = name }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                            PlaylistArtwork(trackIds = trackIds, tracks = cloudTracks, artworkManager = artworkManager, modifier = Modifier.size(76.dp))
+                                            PlaylistArtwork(trackIds = trackIds, tracksById = musicIndex.tracksById, artworkManager = artworkManager, modifier = Modifier.size(76.dp))
                                             Spacer(Modifier.height(5.dp))
                                             Text(name, color = Color.White, modifier = Modifier.height(54.dp), maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall)
                                             IconButton(onClick = { playlistToDelete = name }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Delete, "Playlist löschen", tint = Color(0xFFFF6B6B), modifier = Modifier.size(18.dp)) }
