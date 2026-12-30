@@ -520,12 +520,11 @@ fun ArtworkImage(file: File, modifier: Modifier, shape: Shape, fallback: String)
 @Composable
 fun PlaylistArtwork(
     trackIds: List<String>,
-    tracks: List<CloudTrack>,
+    tracksById: Map<String, CloudTrack>,
     artworkManager: ArtworkManager,
     modifier: Modifier = Modifier
 ) {
-    val files = remember(trackIds, tracks, artworkManager) {
-        val tracksById = tracks.associateBy { it.id }
+    val files = remember(trackIds, tracksById, artworkManager) {
         trackIds.mapNotNull { id -> tracksById[id] }
             .distinctBy { artworkManager.albumFile(artworkManager.artistName(it), artworkManager.albumName(it)).absolutePath }
             .map { artworkManager.albumFile(artworkManager.artistName(it), artworkManager.albumName(it)) }
