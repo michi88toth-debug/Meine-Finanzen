@@ -12,3 +12,5 @@ Gapless audiobook preload 30s and refresh next 3 chapters
 Allow expired OneDrive stream URLs to refresh again after manual track selection in both players
 
 async-folder-match-20261230
+
+async-folder-match-fix2-20261230
