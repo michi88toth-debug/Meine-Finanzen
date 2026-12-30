@@ -88,3 +88,5 @@ jobs:
 # Rebuild CloudMusic from its standalone repository using the original CloudMusic signing key stored here.
 
 # Trigger signed CloudMusic APK build for latest CloudMusic main revision.
+
+# Build CloudMusic from the restored Build 18 base with metadata persistence and percentage scan counter.
