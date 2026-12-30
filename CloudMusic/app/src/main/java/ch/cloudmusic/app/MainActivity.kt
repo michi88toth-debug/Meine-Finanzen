@@ -1271,8 +1271,13 @@ fun PlayerScreen() {
                                 ) {
                                     childFolders.forEach { folder ->
                                         val childPath = "$selectedPath/$folder"
-                                        val matchingArtist = musicIndex.artists.firstOrNull { it.equals(folder, true) }
+                                        val matchingArtist = artworkManager.matchingArtist(folder, musicIndex.artists)
+                                        val matchingAlbum = artworkManager.matchingAlbum(
+                                            folder,
+                                            musicIndex.tracks.map { artworkManager.artistName(it) to artworkManager.albumName(it) }.distinct()
+                                        )
                                         val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
+                                            ?: matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
                                         Column(
                                             Modifier.width(112.dp).clickable { selectedMusicFolder = childPath },
                                             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
@@ -1759,8 +1764,13 @@ fun PlayerScreen() {
                                             Column(Modifier.width(116.dp).clickable {
                                                 selectedMusicFolder = if (selectedPath.isBlank()) folder else "$selectedPath/$folder"
                                             }.padding(vertical = 4.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                                                val matchingArtist = musicIndex.artists.firstOrNull { it.equals(folder, true) }
+                                                val matchingArtist = artworkManager.matchingArtist(folder, musicIndex.artists)
+                                                val matchingAlbum = artworkManager.matchingAlbum(
+                                                    folder,
+                                                    musicIndex.tracks.map { artworkManager.artistName(it) to artworkManager.albumName(it) }.distinct()
+                                                )
                                                 val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
+                                                    ?: matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
                                                 if (artistImage != null && artistImage.exists() && artistImage.length() > 0L) {
                                                     ArtworkImage(artistImage, Modifier.size(76.dp), CircleShape, folder.take(1).uppercase())
                                                 } else {
