@@ -168,6 +168,27 @@ internal class TothifyCarLibrary(private val context: Context, private val audio
         return all.firstOrNull { it.id == mediaId }?.let(::playable)
     }
 
+    // Android Auto may send back media IDs without stream URIs when a user
+    // selects a chapter. Resolve those IDs against the local OneDrive index.
+    override fun onAddMediaItems(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        mediaItems: List<MediaItem>
+    ): ListenableFuture<List<MediaItem>> {
+        val future = SettableFuture.create<List<MediaItem>>()
+        ioExecutor.execute {
+            try {
+                future.set(mediaItems.map { requested ->
+                    if (requested.localConfiguration != null) requested
+                    else findItem(requested.mediaId) ?: requested
+                })
+            } catch (_: Exception) {
+                future.set(mediaItems)
+            }
+        }
+        return future
+    }
+
     override fun onGetLibraryRoot(
         session: MediaLibraryService.MediaLibrarySession,
         browser: MediaSession.ControllerInfo,
