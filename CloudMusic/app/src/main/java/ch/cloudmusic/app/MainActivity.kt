@@ -548,6 +548,9 @@ fun PlayerScreen() {
             val active = if (audiobookMode) audiobookController else controller
             playerPositionMs = active?.currentPosition?.coerceAtLeast(0L) ?: 0L
             playerDurationMs = active?.duration?.takeIf { it > 0L } ?: 0L
+            val sleepPrefsName = if (audiobookMode) "cm_audiobooks" else "cm_sleep"
+            val sleepDeadline = ctx.getSharedPreferences(sleepPrefsName, 0).getLong("sleep_deadline", 0L)
+            sleepRemainingMs = (sleepDeadline - System.currentTimeMillis()).coerceAtLeast(0L)
             delay(500)
         }
     }
@@ -2019,8 +2022,18 @@ fun PlayerScreen() {
                                             }
                                         }
                                         Box(Modifier.weight(1.2f), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                            IconButton(onClick = { showSleepTimer = true }) {
-                                                Icon(Icons.Default.AccessTime, contentDescription = "Sleeptimer", tint = Color.White, modifier = Modifier.size(25.dp))
+                                            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                                IconButton(onClick = { showSleepTimer = true }) {
+                                                    Icon(Icons.Default.AccessTime, contentDescription = "Sleeptimer", tint = Color.White, modifier = Modifier.size(25.dp))
+                                                }
+                                                if (sleepRemainingMs > 0L) {
+                                                    Text(
+                                                        formatPlaybackTime((sleepRemainingMs + 999L) / 1000L * 1000L),
+                                                        color = Color.LightGray,
+                                                        fontSize = 10.sp,
+                                                        maxLines = 1
+                                                    )
+                                                }
                                             }
                                         }
                                         Box(Modifier.weight(1f), contentAlignment = androidx.compose.ui.Alignment.Center) {
