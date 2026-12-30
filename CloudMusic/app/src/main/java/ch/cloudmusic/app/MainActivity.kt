@@ -1274,7 +1274,7 @@ fun PlayerScreen() {
                                         val matchingArtist = artworkManager.matchingArtist(folder, musicIndex.artists)
                                         val matchingAlbum = artworkManager.matchingAlbum(
                                             folder,
-                                            musicIndex.tracks.map { artworkManager.artistName(it) to artworkManager.albumName(it) }.distinct()
+                                            musicIndex.albumEntries
                                         )
                                         val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
                                             ?: matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
@@ -1767,7 +1767,7 @@ fun PlayerScreen() {
                                                 val matchingArtist = artworkManager.matchingArtist(folder, musicIndex.artists)
                                                 val matchingAlbum = artworkManager.matchingAlbum(
                                                     folder,
-                                                    musicIndex.tracks.map { artworkManager.artistName(it) to artworkManager.albumName(it) }.distinct()
+                                                    musicIndex.albumEntries
                                                 )
                                                 val artistImage = matchingArtist?.let { artworkManager.artistFile(it) }
                                                     ?: matchingAlbum?.let { artworkManager.albumFile(it.first, it.second) }
