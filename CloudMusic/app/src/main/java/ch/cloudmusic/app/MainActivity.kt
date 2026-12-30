@@ -2040,7 +2040,7 @@ fun PlayerScreen() {
                                                     Text(
                                                         formatPlaybackTime((sleepRemainingMs + 999L) / 1000L * 1000L),
                                                         color = Color.White,
-                                                        style = MaterialTheme.typography.headlineSmall,
+                                                        style = MaterialTheme.typography.bodyLarge,
                                                         maxLines = 1
                                                     )
                                                 }
