@@ -3,6 +3,7 @@ package ch.cloudmusic.app
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -341,24 +342,31 @@ class ArtworkManager(context: Context) {
     }
 
     fun matchingArtist(name: String, artists: List<String>): String? {
+        val started = System.nanoTime()
         val wanted = normal(name)
         if (wanted.isBlank()) return null
         ensureArtistIndex(artists)
-        return artistIndex[wanted]
-            ?: artists.firstOrNull { matchScore(it, name) >= 0.82 }
+        val result = artistIndex[wanted] ?: artists.firstOrNull { matchScore(it, name) >= 0.82 }
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        if (elapsedMs >= 5) Log.d("CloudMusicArtwork", "MATCH_ARTIST name=$name items=${artists.size} ms=$elapsedMs found=${result != null}")
+        return result
     }
 
     fun matchingAlbum(name: String, albums: List<Pair<String, String>>, artist: String? = null): Pair<String, String>? {
+        val started = System.nanoTime()
         val wanted = normal(name)
         if (wanted.isBlank()) return null
         ensureAlbumIndex(albums)
         val exact = if (artist == null) albumTitleIndex[wanted]
             else albumArtistTitleIndex["${normal(artist)}|$wanted"]
-        return exact ?: albums.asSequence()
+        val result = exact ?: albums.asSequence()
             .filter { artist == null || matchScore(it.first, artist) >= 0.82 }
             .map { it to matchScore(it.second, name) }
             .filter { it.second >= 0.82 }
             .maxByOrNull { it.second }?.first
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        if (elapsedMs >= 5) Log.d("CloudMusicArtwork", "MATCH_ALBUM name=$name items=${albums.size} ms=$elapsedMs found=${result != null}")
+        return result
     }
 
     private fun getJson(url: String): JSONObject? = try {
@@ -533,13 +541,17 @@ fun ArtworkImage(file: File, modifier: Modifier, shape: Shape, fallback: String)
     val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
         initialValue = null, path, modified
     ) {
+        val started = System.nanoTime()
+        var cacheHit = false
         value = withContext(Dispatchers.IO) {
             if (!file.isFile || file.length() <= 0L) null
             else try {
                 val cacheKey = "$path|$modified|${file.length()}"
                 val cached = ArtworkBitmapCache.get(cacheKey)
-                if (cached != null && !cached.isRecycled) cached.asImageBitmap()
-                else {
+                if (cached != null && !cached.isRecycled) {
+                    cacheHit = true
+                    cached.asImageBitmap()
+                } else {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeFile(path, bounds)
                     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null
@@ -556,6 +568,8 @@ fun ArtworkImage(file: File, modifier: Modifier, shape: Shape, fallback: String)
             } catch (_: Exception) { null }
             catch (_: OutOfMemoryError) { null }
         }
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        if (elapsedMs >= 5) Log.d("CloudMusicArtwork", "IMAGE_LOAD file=${file.name} cacheHit=$cacheHit ms=$elapsedMs exists=${file.isFile}")
     }
     val currentBitmap = bitmap
     Surface(modifier = modifier, shape = shape, color = Color(0xFF294B36)) {
