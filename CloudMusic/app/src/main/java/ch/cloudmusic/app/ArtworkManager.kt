@@ -301,15 +301,26 @@ class ArtworkManager(context: Context) {
         return bestImage to bestDate
     }
 
-    fun matchingArtist(name: String, artists: List<String>): String? =
-        artists.firstOrNull { matchScore(it, name) >= 0.82 }
+    fun matchingArtist(name: String, artists: List<String>): String? {
+        val wanted = normal(name)
+        if (wanted.isBlank()) return null
+        // Exact normalized matches are common and avoid a full fuzzy scan for every folder card.
+        return artists.firstOrNull { normal(it) == wanted }
+            ?: artists.firstOrNull { matchScore(it, name) >= 0.82 }
+    }
 
-    fun matchingAlbum(name: String, albums: List<Pair<String, String>>, artist: String? = null): Pair<String, String>? =
-        albums.asSequence()
-            .filter { artist == null || matchScore(it.first, artist) >= 0.82 }
-            .map { it to matchScore(it.second, name) }
-            .filter { it.second >= 0.82 }
-            .maxByOrNull { it.second }?.first
+    fun matchingAlbum(name: String, albums: List<Pair<String, String>>, artist: String? = null): Pair<String, String>? {
+        val wanted = normal(name)
+        if (wanted.isBlank()) return null
+        val candidates = if (artist == null) albums else albums.filter { normal(it.first) == normal(artist) }
+        // Prefer an exact title match first; only use expensive fuzzy scoring as fallback.
+        return candidates.firstOrNull { normal(it.second) == wanted }
+            ?: albums.asSequence()
+                .filter { artist == null || matchScore(it.first, artist) >= 0.82 }
+                .map { it to matchScore(it.second, name) }
+                .filter { it.second >= 0.82 }
+                .maxByOrNull { it.second }?.first
+    }
 
     private fun getJson(url: String): JSONObject? = try {
         val request = Request.Builder().url(url).header("User-Agent", "CloudMusic/0.4").build()
