@@ -283,7 +283,7 @@ class ArtworkManager(context: Context) {
                 add("album:\"$b\"")
                 add(b)
             }
-        }.filter { it.isNotBlank() }.distinct().take(18)
+        }.filter { it.isNotBlank() }.distinct().take(24)
 
         var bestImage: String? = null
         var bestDate: String? = null
@@ -593,7 +593,26 @@ class ArtworkManager(context: Context) {
             .replace(Regex("""\s*[-–—]\s*(?:\d{4}\s+)?(?:remaster(?:ed)?|deluxe edition|expanded edition|anniversary edition|special edition)\s*$""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""\s+"""), " ")
             .trim()
-        return listOf(value.trim(), cleaned).filter { it.isNotBlank() }.distinct()
+        // Keep the untouched folder/catalogue spelling first. Then try cleaned,
+        // punctuation and German transliteration variants (Frei.Wild/Frei Wild/Freiwild,
+        // Müller/Mueller), without ever changing the visible library names.
+        val base = listOf(value.trim(), cleaned).filter { it.isNotBlank() }.distinct()
+        val variants = LinkedHashSet<String>()
+        variants.addAll(base)
+        base.forEach { candidate ->
+            val spacedPunctuation = candidate.replace(Regex("""[._]+"""), " ")
+                .replace(Regex("""\s+"""), " ").trim()
+            val compactPunctuation = candidate.replace(Regex("""[._\s]+"""), "")
+            val transliterated = candidate
+                .replace("ä", "ae", ignoreCase = true)
+                .replace("ö", "oe", ignoreCase = true)
+                .replace("ü", "ue", ignoreCase = true)
+                .replace("ß", "ss", ignoreCase = true)
+            listOf(spacedPunctuation, compactPunctuation, transliterated).forEach {
+                if (it.isNotBlank()) variants.add(it)
+            }
+        }
+        return variants.toList().take(5)
     }
 
     private fun normal(value: String): String {
