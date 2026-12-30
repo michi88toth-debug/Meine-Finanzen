@@ -10,3 +10,5 @@ Restart previously played selected tracks from position zero
 Gapless audiobook preload 30s and refresh next 3 chapters
 
 Allow expired OneDrive stream URLs to refresh again after manual track selection in both players
+
+async-folder-match-20261230
