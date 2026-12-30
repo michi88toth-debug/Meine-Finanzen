@@ -255,6 +255,7 @@ fun PlayerScreen() {
     var artworkNotice by remember { mutableStateOf<String?>(null) }
     var playlists by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var selectedTrackForPlaylist by remember { mutableStateOf<CloudTrack?>(null) }
+    var selectedAlbumForPlaylist by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
     var selectedTrackIds by remember { mutableStateOf(setOf<String>()) }
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
@@ -919,6 +920,32 @@ fun PlayerScreen() {
     )
     MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF1ED760), background = Color(0xFF101411))) {
 
+    if (selectedAlbumForPlaylist != null) {
+        val albumSelection = selectedAlbumForPlaylist!!
+        AlertDialog(
+            onDismissRequest = { selectedAlbumForPlaylist = null },
+            title = { Text("Album zu Playlist hinzufügen") },
+            text = {
+                Column {
+                    Text("«" + albumSelection.first + "» · " + albumSelection.second.size + " Titel", color = Color.LightGray)
+                    if (playlists.isEmpty()) Text("Es gibt noch keine Playlist. Erstelle zuerst eine Playlist.")
+                    else playlists.keys.sortedBy { it.lowercase() }.forEach { playlist ->
+                        TextButton(onClick = {
+                            val updated = playlists.toMutableMap()
+                            updated[playlist] = (updated[playlist].orEmpty() + albumSelection.second).distinct()
+                            playlists = updated
+                            val arr = JSONArray()
+                            playlists.forEach { (title, ids) -> val idArray = JSONArray(); ids.forEach { idArray.put(it) }; arr.put(org.json.JSONObject().put("name", title).put("ids", idArray)) }
+                            ctx.getSharedPreferences("cm_playlists", 0).edit().putString("items", arr.toString()).apply()
+                            selectedAlbumForPlaylist = null
+                            status = "Album «" + albumSelection.first + "» mit " + albumSelection.second.size + " Titeln zu «" + playlist + "» hinzugefügt."
+                        }, modifier = Modifier.fillMaxWidth()) { Text(playlist) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { selectedAlbumForPlaylist = null }) { Text("Abbrechen") } }
+        )
+    }
     if (selectedTrackForPlaylist != null) {
         val track = selectedTrackForPlaylist!!
         AlertDialog(
@@ -1398,7 +1425,7 @@ fun PlayerScreen() {
                                             }
                                         }
                                         Column(
-                                            Modifier.width(112.dp).clickable { selectedMusicFolder = childPath },
+                                            Modifier.width(112.dp).combinedClickable(onClick = { selectedMusicFolder = childPath }, onLongClick = { selectedAlbumForPlaylist = folder to musicIndex.tracksByFolderTree[childPath].orEmpty().map { it.id } }),
                                             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
                                         ) {
                                             val readyFolderImage = folderImage
@@ -1519,7 +1546,7 @@ fun PlayerScreen() {
                                 Spacer(Modifier.height(14.dp))
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                     albums.forEach { album ->
-                                        Column(Modifier.width(112.dp).clickable { selectedArtistAlbum = album }, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                        Column(Modifier.width(112.dp).combinedClickable(onClick = { selectedArtistAlbum = album }, onLongClick = { selectedAlbumForPlaylist = album to artistTracks.filter { albumOf(it) == album }.map { it.id } }), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                             ArtworkImage(artworkManager.albumFile(artist, album), Modifier.size(94.dp), CircleShape, "♪")
                                             Spacer(Modifier.height(7.dp))
                                             Text(album, color = Color.White, modifier = Modifier.height(54.dp), maxLines = 3, minLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
