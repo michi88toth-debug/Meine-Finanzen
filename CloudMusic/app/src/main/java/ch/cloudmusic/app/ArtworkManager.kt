@@ -293,11 +293,15 @@ class ArtworkManager(context: Context) {
             val data = json.optJSONArray("data") ?: continue
             for (i in 0 until data.length()) {
                 val item = data.optJSONObject(i) ?: continue
-                val titleScore = matchScore(item.optString("title"), album)
-                val artistScore = matchScore(item.optJSONObject("artist")?.optString("name").orEmpty(), artist)
-                // Slightly more tolerant of punctuation, accents and edition labels,
-                // while still requiring a credible title AND artist match.
-                if (titleScore < 0.74 || artistScore < 0.72) continue
+                val foundTitle = item.optString("title")
+                val foundArtist = item.optJSONObject("artist")?.optString("name").orEmpty()
+                // Compare against cleaned title/artist variants as well as the raw folder names.
+                // Folder names often contain years, episode numbers or edition suffixes.
+                val titleScore = albums.maxOfOrNull { matchScore(foundTitle, it) } ?: matchScore(foundTitle, album)
+                val artistScore = artists.maxOfOrNull { matchScore(foundArtist, it) } ?: matchScore(foundArtist, artist)
+                // Relaxed thresholds recover catalogue spelling/edition variations while still
+                // requiring a credible match for BOTH album and artist.
+                if (titleScore < 0.62 || artistScore < 0.60) continue
 
                 val score = titleScore * 0.68 + artistScore * 0.32
                 val image = item.optString("cover_big").takeIf { it.startsWith("https://") }
@@ -324,9 +328,11 @@ class ArtworkManager(context: Context) {
                 val results = json.optJSONArray("results") ?: continue
                 for (i in 0 until results.length()) {
                     val item = results.optJSONObject(i) ?: continue
-                    val titleScore = matchScore(item.optString("collectionName"), album)
-                    val artistScore = matchScore(item.optString("artistName"), artist)
-                    if (titleScore < 0.74 || artistScore < 0.72) continue
+                    val titleScore = albums.maxOfOrNull { matchScore(item.optString("collectionName"), it) }
+                        ?: matchScore(item.optString("collectionName"), album)
+                    val artistScore = artists.maxOfOrNull { matchScore(item.optString("artistName"), it) }
+                        ?: matchScore(item.optString("artistName"), artist)
+                    if (titleScore < 0.62 || artistScore < 0.60) continue
                     val score = titleScore * 0.68 + artistScore * 0.32
                     val image = item.optString("artworkUrl100")
                         .replace("100x100bb", "600x600bb")
