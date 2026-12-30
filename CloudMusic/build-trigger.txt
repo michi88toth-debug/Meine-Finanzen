@@ -14,3 +14,4 @@ Allow expired OneDrive stream URLs to refresh again after manual track selection
 async-folder-match-20261230
 
 async-folder-match-fix2-20261230
+Android Auto media item resolution update 2026-12-30
