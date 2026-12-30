@@ -84,7 +84,13 @@ jobs:
         working-directory: CloudMusic
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          apksigner verify --verbose --print-certs "$APK" | tee /tmp/cloudmusic-signature.txt
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "apksigner was not found in Android SDK build-tools; refusing to upload APK."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/cloudmusic-signature.txt
           grep -Fqi "Signer #1 certificate SHA-256 digest: 29ba53dc207d163cc063479717c76c25345e098673c23562e65e27d0fa35c6b4" /tmp/cloudmusic-signature.txt
       - uses: actions/upload-artifact@v4
         with:
