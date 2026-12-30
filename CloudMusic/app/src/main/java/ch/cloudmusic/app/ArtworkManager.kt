@@ -350,6 +350,13 @@ class ArtworkManager(context: Context) {
     @Volatile private var albumIndexSource: List<Pair<String, String>>? = null
     @Volatile private var albumTitleIndex: Map<String, Pair<String, String>> = emptyMap()
     @Volatile private var albumArtistTitleIndex: Map<String, Pair<String, String>> = emptyMap()
+    @Volatile private var albumsByArtist: Map<String, List<Pair<String, String>>> = emptyMap()
+    @Volatile private var albumsByInitial: Map<Char, List<Pair<String, String>>> = emptyMap()
+
+    private data class CachedArtistMatch(val value: String?)
+    private data class CachedAlbumMatch(val value: Pair<String, String>?)
+    private val artistMatchCache = java.util.concurrent.ConcurrentHashMap<String, CachedArtistMatch>()
+    private val albumMatchCache = java.util.concurrent.ConcurrentHashMap<String, CachedAlbumMatch>()
 
     @Synchronized
     private fun ensureArtistIndex(artists: List<String>) {
@@ -360,6 +367,7 @@ class ArtworkManager(context: Context) {
             if (key.isNotBlank() && !index.containsKey(key)) index[key] = value
         }
         artistIndex = index
+        artistMatchCache.clear()
         artistIndexSource = artists
     }
 
@@ -368,17 +376,26 @@ class ArtworkManager(context: Context) {
         if (albumIndexSource === albums) return
         val byTitle = HashMap<String, Pair<String, String>>(albums.size * 2)
         val byArtistTitle = HashMap<String, Pair<String, String>>(albums.size * 2)
+        val byArtist = HashMap<String, MutableList<Pair<String, String>>>()
+        val byInitial = HashMap<Char, MutableList<Pair<String, String>>>()
         albums.forEach { item ->
             val title = normal(item.second)
             val artist = normal(item.first)
-            if (title.isNotBlank() && !byTitle.containsKey(title)) byTitle[title] = item
-            if (title.isNotBlank() && artist.isNotBlank()) {
-                val key = "$artist|$title"
-                if (!byArtistTitle.containsKey(key)) byArtistTitle[key] = item
+            if (title.isNotBlank()) {
+                if (!byTitle.containsKey(title)) byTitle[title] = item
+                byInitial.getOrPut(title.first()) { mutableListOf() }.add(item)
+                if (artist.isNotBlank()) {
+                    val key = "$artist|$title"
+                    if (!byArtistTitle.containsKey(key)) byArtistTitle[key] = item
+                    byArtist.getOrPut(artist) { mutableListOf() }.add(item)
+                }
             }
         }
         albumTitleIndex = byTitle
         albumArtistTitleIndex = byArtistTitle
+        albumsByArtist = byArtist
+        albumsByInitial = byInitial
+        albumMatchCache.clear()
         albumIndexSource = albums
     }
 
@@ -387,7 +404,22 @@ class ArtworkManager(context: Context) {
         val wanted = normal(name)
         if (wanted.isBlank()) return null
         ensureArtistIndex(artists)
-        val result = artistIndex[wanted] ?: artists.firstOrNull { matchScore(it, name) >= 0.82 }
+        val cached = artistMatchCache[wanted]
+        val result = if (cached != null) cached.value else {
+            val exact = artistIndex[wanted]
+            val found = exact ?: artists.asSequence()
+                .filter { candidate ->
+                    val candidateKey = normal(candidate)
+                    candidateKey.isNotBlank() &&
+                        (candidateKey.first() == wanted.first() ||
+                            candidateKey.startsWith(wanted.take(2)) ||
+                            wanted.startsWith(candidateKey.take(2))) &&
+                        kotlin.math.abs(candidateKey.length - wanted.length) <= maxOf(2, wanted.length / 5)
+                }
+                .firstOrNull { matchScore(it, name) >= 0.82 }
+            artistMatchCache[wanted] = CachedArtistMatch(found)
+            found
+        }
         val elapsedMs = (System.nanoTime() - started) / 1_000_000
         ArtworkDiagnostics.recordMatch("Interpret", elapsedMs, "Einträge: ${artists.size} · Treffer: ${result != null} · $name")
         return result
@@ -398,13 +430,32 @@ class ArtworkManager(context: Context) {
         val wanted = normal(name)
         if (wanted.isBlank()) return null
         ensureAlbumIndex(albums)
-        val exact = if (artist == null) albumTitleIndex[wanted]
-            else albumArtistTitleIndex["${normal(artist)}|$wanted"]
-        val result = exact ?: albums.asSequence()
-            .filter { artist == null || matchScore(it.first, artist) >= 0.82 }
-            .map { it to matchScore(it.second, name) }
-            .filter { it.second >= 0.82 }
-            .maxByOrNull { it.second }?.first
+        val artistKey = artist?.let { normal(it) }.orEmpty()
+        val cacheKey = "$artistKey|$wanted"
+        val cached = albumMatchCache[cacheKey]
+        val result = if (cached != null) cached.value else {
+            val exact = if (artist == null) albumTitleIndex[wanted]
+                else albumArtistTitleIndex["$artistKey|$wanted"]
+            val found = exact ?: run {
+                // Search only within the selected artist when possible. Without an
+                // artist, compare titles sharing the same initial and similar length.
+                val candidates = if (artist != null) {
+                    albumsByArtist[artistKey].orEmpty()
+                } else {
+                    albumsByInitial[wanted.first()].orEmpty()
+                }
+                candidates.asSequence()
+                    .filter { item ->
+                        val title = normal(item.second)
+                        kotlin.math.abs(title.length - wanted.length) <= maxOf(2, wanted.length / 5)
+                    }
+                    .map { item -> item to matchScore(item.second, name) }
+                    .filter { it.second >= 0.82 }
+                    .maxByOrNull { it.second }?.first
+            }
+            albumMatchCache[cacheKey] = CachedAlbumMatch(found)
+            found
+        }
         val elapsedMs = (System.nanoTime() - started) / 1_000_000
         ArtworkDiagnostics.recordMatch("Album", elapsedMs, "Einträge: ${albums.size} · Treffer: ${result != null} · $name")
         return result
