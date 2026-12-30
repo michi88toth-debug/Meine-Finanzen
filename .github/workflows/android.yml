@@ -48,13 +48,10 @@ jobs:
   cloudmusic-build:
     runs-on: ubuntu-latest
     env:
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      CLOUDMUSIC_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      CLOUDMUSIC_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      CLOUDMUSIC_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      CLOUDMUSIC_KEYSTORE_BASE64: ${{ secrets.CLOUDMUSIC_KEYSTORE_BASE64 }}
+      CLOUDMUSIC_KEYSTORE_PASSWORD: ${{ secrets.CLOUDMUSIC_KEYSTORE_PASSWORD }}
+      CLOUDMUSIC_KEY_ALIAS: ${{ secrets.CLOUDMUSIC_KEY_ALIAS }}
+      CLOUDMUSIC_KEY_PASSWORD: ${{ secrets.CLOUDMUSIC_KEY_PASSWORD }}
     steps:
       - name: Check out CloudMusic
         uses: actions/checkout@v4
@@ -71,11 +68,11 @@ jobs:
           gradle-version: '8.9'
       - name: Prepare existing CloudMusic signing key
         run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
-            echo "Existing signing secrets are missing; refusing to build an unsigned APK."
+          if [ -z "$CLOUDMUSIC_KEYSTORE_BASE64" ] || [ -z "$CLOUDMUSIC_KEYSTORE_PASSWORD" ] || [ -z "$CLOUDMUSIC_KEY_ALIAS" ] || [ -z "$CLOUDMUSIC_KEY_PASSWORD" ]; then
+            echo "Original CloudMusic signing secrets are missing; refusing to build with another key."
             exit 1
           fi
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > CloudMusic/app/cloudmusic-upload.jks
+          echo "$CLOUDMUSIC_KEYSTORE_BASE64" | base64 --decode > CloudMusic/app/cloudmusic-upload.jks
       - name: Verify CloudMusic signing configuration
         working-directory: CloudMusic
         run: gradle :app:signingReport
