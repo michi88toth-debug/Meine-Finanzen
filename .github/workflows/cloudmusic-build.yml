@@ -142,3 +142,5 @@ jobs:
 # Rebuild CloudMusic after preserving better existing covers and requesting 1200px archive images.
 
 # Rebuild Tothify with native Chromaprint and AcoustID/MusicBrainz/CAA fallback.
+
+# Rebuild after Gradle NDK scope correction.
