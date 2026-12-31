@@ -109,3 +109,5 @@ jobs:
 # Rebuild Tothify with track-list MusicBrainz cover matching and rounded-square placeholders.
 
 # Rebuild signed CloudMusic APK from latest standalone CloudMusic main using original Build 18 signing key.
+
+# Build CloudMusic: preserve all existing artwork and fill only missing covers.
