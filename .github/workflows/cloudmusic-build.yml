@@ -108,3 +108,5 @@ jobs:
 # Rebuild after Android Auto library and audiobook resume navigation changes
 
 # Rebuild Tothify with the persistent signing key
+
+# Rebuild after release-date sorting for albums and inherited folder views
