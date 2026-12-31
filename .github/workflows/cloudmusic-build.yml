@@ -137,3 +137,5 @@ jobs:
 # Rebuild Tothify: remove duplicated descendant-track folder indexes to reduce heap use
 
 # Rebuild Tothify after moving descendant-folder release-date sorting off the UI thread
+
+# Rebuild Tothify: refresh all existing artwork and improve scan interruption diagnostics.
