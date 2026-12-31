@@ -127,3 +127,5 @@ jobs:
 # Rebuild after moving folder release-date sorting off the UI thread to prevent library freezes
 
 # Rebuild after enforcing alphabetical artist order on the library page
+
+# Build Tothify with alphabetical root library folders
