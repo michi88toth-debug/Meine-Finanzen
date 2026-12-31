@@ -135,3 +135,5 @@ jobs:
 # Trigger Tothify build after artwork scan memory-retention fix
 
 # Rebuild Tothify: remove duplicated descendant-track folder indexes to reduce heap use
+
+# Rebuild Tothify after moving descendant-folder release-date sorting off the UI thread
