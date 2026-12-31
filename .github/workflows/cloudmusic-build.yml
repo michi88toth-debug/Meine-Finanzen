@@ -129,3 +129,5 @@ jobs:
 # Rebuild after enforcing alphabetical artist order on the library page
 
 # Build Tothify with alphabetical root library folders
+
+# Trigger Tothify build: stream artwork scan input to avoid large JSON allocation.
