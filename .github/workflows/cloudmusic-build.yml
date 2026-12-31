@@ -148,3 +148,5 @@ jobs:
 # Rebuild after correcting Chromaprint FetchContent configuration
 
 # Trigger build after adding explicit KissFFT source
+
+# Rebuild after KissFFT source directory fix
