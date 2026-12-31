@@ -21,6 +21,7 @@ jobs:
       CLOUDMUSIC_KEY_ALIAS: ${{ secrets.CLOUDMUSIC_KEY_ALIAS }}
       CLOUDMUSIC_KEY_PASSWORD: ${{ secrets.CLOUDMUSIC_KEY_PASSWORD }}
       CLOUDMUSIC_KEYSTORE_BASE64: ${{ secrets.CLOUDMUSIC_KEYSTORE_BASE64 }}
+      ACOUSTID_APP_KEY: ${{ secrets.ACOUSTID_APP_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
