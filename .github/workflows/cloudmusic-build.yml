@@ -144,3 +144,5 @@ jobs:
 # Rebuild Tothify with native Chromaprint and AcoustID/MusicBrainz/CAA fallback.
 
 # Rebuild after Gradle NDK scope correction.
+
+# Rebuild after correcting Chromaprint FetchContent configuration
