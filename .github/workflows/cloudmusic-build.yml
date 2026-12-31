@@ -150,3 +150,5 @@ jobs:
 # Trigger build after adding explicit KissFFT source
 
 # Rebuild after KissFFT source directory fix
+
+# Rebuild after fixing legacy KissFFT tools path expected by Chromaprint
