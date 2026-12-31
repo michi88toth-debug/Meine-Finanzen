@@ -110,3 +110,5 @@ jobs:
 # Rebuild Tothify with the persistent signing key
 
 # Rebuild after release-date sorting for albums and inherited folder views
+
+# Rebuild with live release-date cache refresh for album and folder sorting
