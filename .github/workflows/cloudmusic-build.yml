@@ -154,3 +154,5 @@ jobs:
 # Rebuild after fixing legacy KissFFT tools path expected by Chromaprint
 
 # Trigger build for AcoustID-informed Deezer/iTunes retry.
+
+# Rebuild Tothify with the background artwork scan completion-state fix and persistent signing key.
