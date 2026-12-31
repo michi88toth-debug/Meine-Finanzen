@@ -133,3 +133,5 @@ jobs:
 # Trigger Tothify build: stream artwork scan input to avoid large JSON allocation.
 
 # Trigger Tothify build after artwork scan memory-retention fix
+
+# Rebuild Tothify: remove duplicated descendant-track folder indexes to reduce heap use
