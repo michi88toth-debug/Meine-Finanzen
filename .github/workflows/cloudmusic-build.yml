@@ -123,3 +123,5 @@ jobs:
 # Rebuild with live release-date cache refresh for album and folder sorting
 
 # Rebuild with multi-track AcoustID album verification
+
+# Rebuild after moving folder release-date sorting off the UI thread to prevent library freezes
