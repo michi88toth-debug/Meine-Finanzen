@@ -106,3 +106,5 @@ jobs:
 # Rebuild after prioritizing Storytel and BookBeat and reducing cover bitmap memory use
 
 # Rebuild after Android Auto library and audiobook resume navigation changes
+
+# Rebuild Tothify with the persistent signing key
