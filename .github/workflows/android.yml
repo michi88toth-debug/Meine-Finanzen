@@ -111,3 +111,5 @@ jobs:
 # Rebuild signed CloudMusic APK from latest standalone CloudMusic main using original Build 18 signing key.
 
 # Build CloudMusic: preserve all existing artwork and fill only missing covers.
+
+# CloudMusic artwork missing-only signed build trigger 2026-12-31T08:06:42.085Z
