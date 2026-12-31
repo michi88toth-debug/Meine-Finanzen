@@ -156,3 +156,5 @@ jobs:
 # Trigger build for AcoustID-informed Deezer/iTunes retry.
 
 # Rebuild Tothify with the background artwork scan completion-state fix and persistent signing key.
+
+# Rebuild Tothify with latest background artwork scan fix and persistent signing key
