@@ -131,3 +131,5 @@ jobs:
 # Build Tothify with alphabetical root library folders
 
 # Trigger Tothify build: stream artwork scan input to avoid large JSON allocation.
+
+# Trigger Tothify build after artwork scan memory-retention fix
