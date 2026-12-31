@@ -115,3 +115,5 @@ jobs:
 # CloudMusic artwork missing-only signed build trigger 2026-12-31T08:06:42.085Z
 
 # CloudMusic Discogs artwork source, cover quality and immutable existing artwork build trigger 2026-12-31T09:00:00Z
+
+# CloudMusic artwork score propagation and independent fallback comparison 2026-12-31T10:49:00Z
