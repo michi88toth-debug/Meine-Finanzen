@@ -172,3 +172,5 @@ jobs:
 # Rebuild standalone Tothify with improved audiobook metadata-based cover matching
 
 # Rebuild Tothify with guarded audiobook audio-fingerprint lookup fallback
+
+# Rebuild standalone Tothify with local offline German audiobook speech recognition.
