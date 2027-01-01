@@ -168,3 +168,5 @@ jobs:
 # Rebuild Tothify with square audiobook favorites, offline shelves and album-style volume pages
 
 # Rebuild Tothify after moving audiobook favorite stars into the top header
+
+# Rebuild standalone Tothify with improved audiobook metadata-based cover matching
