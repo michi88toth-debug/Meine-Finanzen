@@ -178,3 +178,5 @@ jobs:
 # Rebuild Tothify with audiobook-only full artwork refresh and fixed speech recognition coroutine.
 
 # Rebuild Tothify: audiobook-only UI cleanup, band-specific covers and isolated playback progress.
+
+# Rebuild Tothify with audiobook offline actions moved outside artwork tiles.
