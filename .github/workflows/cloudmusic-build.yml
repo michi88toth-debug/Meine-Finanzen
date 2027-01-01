@@ -180,3 +180,5 @@ jobs:
 # Rebuild Tothify: audiobook-only UI cleanup, band-specific covers and isolated playback progress.
 
 # Rebuild Tothify with audiobook offline actions moved outside artwork tiles.
+
+# Rebuild Tothify: hide audiobook scan progress in music mode and remove book count/offline icon from audiobook tiles.
