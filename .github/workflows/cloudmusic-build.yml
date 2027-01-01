@@ -160,3 +160,5 @@ jobs:
 # Rebuild Tothify with latest background artwork scan fix and persistent signing key
 
 # Rebuild standalone Tothify using the existing persistent signing key; WMA intentionally excluded.
+
+# Rebuild Tothify with Streetrock and RR artist sorting plus album scroll reset
