@@ -174,3 +174,5 @@ jobs:
 # Rebuild Tothify with guarded audiobook audio-fingerprint lookup fallback
 
 # Rebuild standalone Tothify with local offline German audiobook speech recognition.
+
+# Rebuild Tothify with audiobook-only full artwork refresh and fixed speech recognition coroutine.
