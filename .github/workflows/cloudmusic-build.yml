@@ -191,3 +191,5 @@ jobs:
 # Rebuild Tothify: audiobook artwork removed and music folder favorites added.
 
 # Rebuild Tothify using the existing signing secrets in Meine-Finanzen.
+
+# Rebuild Tothify after removing stars from the library folder overview.
