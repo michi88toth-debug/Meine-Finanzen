@@ -170,3 +170,5 @@ jobs:
 # Rebuild Tothify after moving audiobook favorite stars into the top header
 
 # Rebuild standalone Tothify with improved audiobook metadata-based cover matching
+
+# Rebuild Tothify with guarded audiobook audio-fingerprint lookup fallback
