@@ -189,3 +189,5 @@ jobs:
 # Rebuild Tothify: music artwork scan skips artists and albums that already have images.
 
 # Rebuild Tothify: audiobook artwork removed and music folder favorites added.
+
+# Rebuild Tothify using the existing signing secrets in Meine-Finanzen.
