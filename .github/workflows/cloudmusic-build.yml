@@ -183,3 +183,5 @@ jobs:
 
 # Rebuild Tothify: hide audiobook scan progress in music mode and remove book count/offline icon from audiobook tiles.
 # Rebuild Tothify: add tolerant German audiobook title and volume matching.
+
+# Rebuild Tothify with reduced audiobook artwork lookup requests.
