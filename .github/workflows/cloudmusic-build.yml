@@ -158,3 +158,5 @@ jobs:
 # Rebuild Tothify with the background artwork scan completion-state fix and persistent signing key.
 
 # Rebuild Tothify with latest background artwork scan fix and persistent signing key
+
+# Rebuild standalone Tothify using the existing persistent signing key; WMA intentionally excluded.
