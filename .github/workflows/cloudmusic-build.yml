@@ -195,3 +195,5 @@ jobs:
 # Rebuild Tothify after removing stars from the library folder overview.
 
 # Rebuild standalone CloudMusic with latest Android Auto source URL refresh fix.
+
+# Rebuild Tothify with larger heap allowance to mitigate library-load OOM.
