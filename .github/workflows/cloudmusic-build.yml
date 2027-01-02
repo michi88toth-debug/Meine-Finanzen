@@ -193,3 +193,5 @@ jobs:
 # Rebuild Tothify using the existing signing secrets in Meine-Finanzen.
 
 # Rebuild Tothify after removing stars from the library folder overview.
+
+# Rebuild standalone CloudMusic with latest Android Auto source URL refresh fix.
