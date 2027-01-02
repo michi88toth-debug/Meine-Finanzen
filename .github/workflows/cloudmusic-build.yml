@@ -199,3 +199,5 @@ jobs:
 # Rebuild Tothify with larger heap allowance to mitigate library-load OOM.
 
 # Rebuild Tothify after removing transient OneDrive URLs from library storage.
+
+# Rebuild Tothify for Android Auto auto-resume
